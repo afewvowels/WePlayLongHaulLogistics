@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-02 15:11
+**Updated:** 2026-12-02 15:13
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -13,7 +13,7 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M1 prototypes (issue #2 · `data.lua, protot | done | 1 | 1 | 0 | RESULT: M1 PASSED |
 | M2 building, removing, rotating (issue #3 · | done | 1 | 2 | 0 | RESULT: M2 PASSED |
 | M3 drone slots and research tiers (issue #4 | done | 1 | 2 | 0 | RESULT: M3 PASSED |
-| M4 flights (issue #5 · `scripts/flights.lua | implement | 1 | 0 | 0 | RESULT: M4 PASSED |
+| M4 flights (issue #5 · `scripts/flights.lua | review | 1 | 1 | 0 | RESULT: M4 PASSED |
 | M5 dispatcher (issue #6 · `scripts/dispatch | implement | 0 | 0 | 0 |  |
 | M6 rebalancing (issue #7 · `scripts/rebalan | implement | 0 | 0 | 0 |  |
 | M7 pad panel (issue #8 · `scripts/gui.lua`) | implement | 0 | 0 | 0 |  |
@@ -21,6 +21,8 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M9 blueprints, settings paste, polish (issu | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-02 15:13  M4: codex first pass recommends CHANGES
+- 2026-12-02 15:11  M4: review round 1 by codex then claude
 - 2026-12-02 15:11  M4: junior exited 0; orchestrator ftest -> RESULT: M4 PASSED
 - 2026-12-02 14:59  M4: junior attempt 1/5
 - 2026-12-02 14:59  run started (M0 to M4)

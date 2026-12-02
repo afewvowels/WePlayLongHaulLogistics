@@ -275,3 +275,88 @@ Answers to the UNSURE items:
   `pairs(section.filters)` returned `1=empty, 2=iron-plate, 3=wp-long-haul-drone`, and after the docking pass
   slot 2 still held iron-plate and slot 3 was gone — the array keeps empty slots in place, so the pairs-index
   approach in strip_drone_requests/read_sections is correct; no code change, probe file deleted)
+
+## Codex — 2026-12-02 — after M4 (first pass)
+
+Recommend changes. The newest recorded run (15:11:54) reports `RESULT: M4 PASSED`
+with 128 passes, zero failures and zero pending. The run exercises a single-force,
+single-surface delivery, one reroute and a powered cancellation. I reviewed the
+recorded run and checked the runtime API against the local 2.1.25 reference.
+
+- R19. `scripts/flights.lua`, `process_launches` and `launch_next`. A loaded job whose
+  destination is gone still needs 1 MJ before it can be canceled. If the origin stays
+  unpowered, its drone and cargo stay stuck and the queue cannot advance. Even when
+  refunded, the cancellation starts a 1 MW spike and a 60-tick cooldown. Check
+  destination validity before the energy and cooldown gates, and apply launch effects
+  only when a flight starts. Add a cancellation test that leaves the origin unpowered
+  throughout and checks the refund, empty queue and idle power.
+- R20. `scripts/flights.lua`, `arrive`, `process_launches` and `on_bookkeeping`.
+  An overflow return launches directly from `arrive`, so it can depart on the same
+  tick as another launch from that pad and skips both launch sound and launch power.
+  This is inherited from v1 (U19) and conflicts with M4's per-pad launch cadence and
+  power requirements. Route empty returns through the same launch timing and effects
+  while exempting them from the energy gate. Keep the returned drone and destination
+  reservation accounted for while queued. Separately, resetting the spike on the
+  30-tick bookkeeping pass can extend it by up to 29 ticks. Expire the spike on its
+  exact deadline, including on a pad whose queue is already empty, and handle a new
+  launch on that same tick.
+- R21. `scripts/flights.lua`, `flights.send` and `launch_flight`. The remote can accept
+  destinations on a different surface. The library takes its surface from the origin
+  and follows a coordinate path on that surface. Arrival then inserts into the remote
+  surface's inventory, with overflow spilled back on the origin surface. Reject a
+  cross-surface send before removing stock or a drone. Also, `send` and
+  `nearest_with_room` allow transfers to other forces on the same surface. The fallback
+  behavior is inherited from v1, so Claude should resolve that parity question explicitly.
+  If force isolation is intended, check force at enqueue and destination selection and
+  retain the flight's network ownership across reroutes and force merges.
+- R22. `scripts/pads.lua`, `pad_contents` and `on_object_destroyed`, interacting
+  with `scripts/flights.lua`, `flights.send`. A queued origin removed with
+  `entity.destroy()` bypasses mining and death cleanup, leaving the surviving
+  destination's inbound drone and cargo reservations behind. A phantom inbound drone
+  can make `nearest_with_room` reject the only fallback with a physically free slot.
+  Release reservations for any queue still present in object-destruction cleanup.
+  Mining and death already clear the queue, so release each reservation once. Exercise
+  script removal of a loaded origin while it waits for power.
+- R23. `scripts/flights.lua`, `flights.send`. The remote contract promises a boolean
+  for a failed send, but `count < 1` admits fractions and NaN, and `item_name` goes
+  straight to the inventory API. The 2.1.25 API defines stack counts as uint32 and
+  item identifiers as prototype references. Validate a known item name and a positive
+  uint32 integer before querying or mutating inventory. Use the same item identifier
+  for counting and removal. A bare name selects normal quality in both operations,
+  so the normal-only remote signature in U21 does not itself downgrade cargo.
+- R24. `scripts/flights.lua`, `flights.send`, `register_flight` and `launch_next`,
+  plus `scripts/remote.lua`, `pad_info`. A drone waiting on an unpowered runway is
+  exposed as inbound before it launches. The M4 test explicitly expects this v1-style
+  reservation, while M4 says to count the drone inbound at launch and the M8 stat
+  describes drones flying in. Keep queued reservations available for capacity and
+  dispatcher accounting, and distinguish them from airborne inbound drones in the
+  reported count. Resolve the test expectation with Claude.
+- R25 (test, for Claude). `WePlayLongHaulLogistics_test.lua`, `loaded drone waits for
+  power`, `launch once powered` and `land at B with the cargo`. The test uses 0 and
+  2 MJ, observes power once near departure, and checks for idle 470 ticks later. A
+  wrong threshold or spike duration can pass. Sustain energy just below 1 MJ across
+  launch opportunities, exercise exactly 1 MJ, measure the power change per tick and
+  queue two jobs at one origin to verify the minimum 60-tick departure spacing.
+- R26 (test, for Claude). `WePlayLongHaulLogistics_test.lua`, `rerouted drone lands
+  somewhere else` and the M4 arrival steps. The A+C sums accept either destination,
+  even if the implementation always returns to the origin or never checks room.
+  Construct a case where only the farther eligible pad has room, observe its inbound
+  count while the drone is airborne, then check cargo and drone counts at each pad.
+  Add cases for no eligible pad, partial unload into a nearly full chest, and a full
+  destination's empty return from an unpowered pad. Cover parking and drone spill
+  when that full destination has nowhere to send the drone.
+- R27 (test, for Claude). `WePlayLongHaulLogistics_test.lua`, M4 sequence and
+  `test.every`. Add a required completion assertion so a skipped sequence cannot
+  silently reduce coverage. Exercise a save/reload with both a queued delivery and an
+  airborne flight, plus a cross-surface rejection and a malformed send. Use D4's
+  desktop check with two players to verify show/hide across the 160-tile boundary,
+  sound behavior and flight settings. Map-dot changes for flights already airborne
+  are scoped to M9.
+- R28 (nit, optional). `scripts/flights.lua`, `bank_frames`. The local
+  `banks_cache` is rebuilt lazily after load and derives from static prototype data.
+  Its value should be reproducible, but it is still cached outside `storage`.
+  Read the prototype data when constructing flights to satisfy the storage-only rule.
+
+`control.lua` keeps one registration per event, and the mod adds no `on_load` handler.
+The explicit `send()` payload used by the test is consistent with the M4 remote
+contract (U18). Dispatch load sizing belongs to M5.
