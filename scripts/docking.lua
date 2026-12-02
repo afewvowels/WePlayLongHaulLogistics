@@ -13,9 +13,10 @@ local docking = {}
 -- Research tiers ----------------------------------------------------------------------
 
 -- Tier of a force: 0 (Long Haul Logistics only), 1 (Cargo capacity 1), 2 (Cargo
--- capacity 2). Cached in storage.force_tier[force.index]; research events drop the
--- cache entry, and the periodic pass recomputes anyway (two direct lookups, so the
--- tier is never stale for more than one bookkeeping pass even if an event is missed).
+-- capacity 2). tier_for caches the result in storage.force_tier[force.index]; every
+-- read goes through tier_for, and research-family events plus on_forces_merged drop
+-- the entry, so the next read recomputes it (R14: no per-pass recompute — that would
+-- make the cache meaningless and hide whether the event path works).
 local function compute_tier(force)
   local techs = force.technologies
   local tier = 0
@@ -70,15 +71,22 @@ end
 
 -- Stripping drone requests --------------------------------------------------------------
 
--- true if any manual section requested drones. Named-group sections are scanned too:
--- their filters are the section's own view, and clear_slot on them clears the slot.
+-- true if any drone request was taken away (drives the flying text).
+-- Only manual, ACTIVE sections are scanned (R13): an inactive section requests nothing,
+-- and re-checking it every pass would repeat the text forever. If the player switches a
+-- deactivated section back on, it is deactivated again with the text — right feedback.
+-- Ungrouped sections: their drone slots are the section's own, so clear_slot in place.
+-- Named-group sections: their filters live in the force-wide shared logistic group, so
+-- clear_slot would delete the drone request from every other entity AND character using
+-- that group. Instead deactivate this pad's section (section.active is [RW] on manual
+-- sections): per-section, the shared group stays intact.
 -- (The circuit-controlled section from "set requests" is not manual and is left to M8.)
 local function strip_drone_requests(entity)
   local point = entity.get_requester_point()
   if not point then return false end
   local stripped = false
   for _, section in pairs(point.sections) do
-    if section.is_manual then
+    if section.is_manual and section.active then
       local to_clear = {}
       for index, filter in pairs(section.filters) do
         if filter.value and filter.value.name == C.DRONE then
@@ -86,7 +94,11 @@ local function strip_drone_requests(entity)
         end
       end
       if #to_clear > 0 then
-        for _, index in ipairs(to_clear) do section.clear_slot(index) end
+        if section.group == "" then
+          for _, index in ipairs(to_clear) do section.clear_slot(index) end
+        else
+          section.active = false
+        end
         stripped = true
       end
     end
@@ -94,14 +106,20 @@ local function strip_drone_requests(entity)
   return stripped
 end
 
+-- game.merge_forces frees the source force's index and a later-created force can reuse
+-- it, so drop the destroyed force's cache entry (R15). Registered in control.lua only.
+function docking.on_forces_merged(event)
+  storage.force_tier[event.source_index] = nil
+end
+
 -- Periodic pass (control.lua: every C.BOOKKEEPING_INTERVAL ticks) ----------------------
 
 function docking.update()
   for _, data in pairs(storage.pads) do
     if data.entity and data.entity.valid then
-      -- Refresh the tier cache first so remote pad() reads stay honest this tick.
+      -- No tier-cache touch here (R14): dock_drones and remote pad() both read through
+      -- docking.tier_for, which computes on cache miss; research events drop the entry.
       local force = data.entity.force
-      storage.force_tier[force.index] = compute_tier(force)
       dock_drones(data, force)
       if strip_drone_requests(data.entity) then
         rendering.draw_text({

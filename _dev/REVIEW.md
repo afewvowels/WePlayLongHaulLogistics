@@ -213,15 +213,23 @@ Answers to the UNSURE items:
   (`if section.is_manual and section.active then`). Otherwise the text comes back every 30 ticks, and an inactive section
   requests nothing anyway. If the player turns it back on, it gets turned off again with the text, which is the right
   feedback. Update U15 to match. (The user can overrule this. The alternative is a warning only, which leaves the
-  invariant open.)
+  invariant open.) — DONE (M3) (ungrouped manual sections keep the clear_slot path; named-group manual sections
+  that request drones get `section.active = false` instead, and the scan now requires
+  `section.is_manual and section.active`; U15 rewritten to match; rotation already carries
+  `active` through read_sections/write_sections, so a deactivated section survives an R)
 - R14: scripts/docking.lua `docking.update`. Delete
   `storage.force_tier[force.index] = compute_tier(force)` and let `dock_drones`/remote read through `docking.tier_for`.
   Right now the cache is overwritten on every pass for every pad, so "cached per force, reset on any research event"
   (SPEC M3) isn't what runs, and the test can't tell whether `on_research_event` works. Rerun `--milestone M3` after
   deleting it. The "tier 2 → 30 capacity + leftover drones docking" check then proves the event path. Also update the
-  comment above `compute_tier` (the "never stale for more than one pass" sentence).
+  comment above `compute_tier` (the "never stale for more than one pass" sentence). — DONE (M3) (refresh line
+  deleted; all reads go through `docking.tier_for`; `compute_tier` comment rewritten to event-driven
+  invalidation; `ftest --milestone M3` re-run: `RESULT: M3 PASSED` 103/0/0, so the "capacity rises to 30" and
+  "leftover drones dock" checks now pass through the research-event path alone)
 - R15 (nit, optional): control.lua / scripts/docking.lua. Once R14 is in, a destroyed force's cache entry stays behind.
   `game.merge_forces` frees its index, and a force created later can reuse that index and get the old tier. Route
   `defines.events.on_forces_merged` to a small handler that sets `storage.force_tier[event.source_index] = nil`. It isn't
   on the Approved list, but it exists in 2.1.25 (`source_index: uint32 - The index of the destroyed force`). Register it
-  in control.lua only (rule 7).
+  in control.lua only (rule 7). — DONE (M3) (`docking.on_forces_merged` clears
+  `storage.force_tier[event.source_index]`; registered in control.lua only; event and field
+  confirmed with api.py)

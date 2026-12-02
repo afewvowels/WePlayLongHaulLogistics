@@ -67,6 +67,9 @@ script.on_event({
   defines.events.on_technology_effects_reset,
 }, docking.on_research_event)
 
+-- A merged force's freed index can be reused by a later force: drop its cache entry (R15).
+script.on_event(defines.events.on_forces_merged, docking.on_forces_merged)
+
 -- The `wp-long-haul` remote interface (D1). Registered at script-load time so it also
 -- exists after save loads, not only right after on_init.
 mod_remote.register()

@@ -10,7 +10,7 @@ Started: 2026-12-02
 | M0 | #1 | done (attempt 1, run 2) | `RESULT: M0 PASSED` (pass=19 fail=0 pending=51) |
 | M1 | #2 | done (attempt 1, run 1) | `RESULT: M1 PASSED` (pass=77 fail=0 pending=21) |
 | M2 | #3 | done (attempt 2: review fixes R6–R10, run 1) | `RESULT: M2 PASSED` (pass=92 fail=0 pending=11) |
-| M3 | #4 | done (attempt 1, run 1) | `RESULT: M3 PASSED` (pass=103 fail=0 pending=0) |
+| M3 | #4 | done (attempt 2: review fixes R13–R15, run 1) | `RESULT: M3 PASSED` (pass=103 fail=0 pending=0) |
 | M4 | #5 | not started | |
 | M5 | #6 | not started | |
 | M6 | #7 | not started | |
@@ -20,6 +20,40 @@ Started: 2026-12-02
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M3 review 1 fixes (2026-12-02, attempt 2)
+Fixed R13, R14, R15 from the after-M3 review; touched `scripts/docking.lua`,
+`control.lua`, the REVIEW.md markers and this file. No locale change (the reviewer
+already wrote `wp-long-haul.drones-not-requestable`).
+- R13 `docking.lua` `strip_drone_requests`: the scan now requires
+  `section.is_manual and section.active` (an inactive section requests nothing, and
+  without the skip the flying text would repeat every 30 ticks). Ungrouped manual
+  sections keep the `clear_slot` path. A named-group manual section that requests
+  drones gets `section.active = false` instead — per-section, so the force-wide shared
+  logistic group is never touched (api.py: `active` is [RW], writable only on manual
+  sections; the old `clear_slot` there would silently delete the drone request from
+  every other entity AND character using the group). Same flying text either way.
+  Rotation already carries `active` (pads.lua `read_sections` snapshots it and
+  `write_sections` restores it), so a deactivated section survives R — no pads.lua
+  change needed. U15 rewritten to match, per the review.
+- R14 `docking.update`: deleted the per-pass `storage.force_tier[force.index] =
+  compute_tier(force)`. Every read (dock_drones via `capacity_for`, remote `pad()` via
+  `capacity_for`/`payload_for`) now goes through `docking.tier_for`, which computes only
+  on cache miss; invalidation is event-driven exactly per SPEC M3. Rewrote the comment
+  above `compute_tier` (dropped the "never stale for more than one pass" sentence).
+  Re-ran `--milestone M3` (run 1): PASSED — so "capacity rises to 30" + "leftover
+  drones dock" now prove `on_research_finished` fires for script `tech.researched =
+  true` (the reviewer's U16 answer was right; my hedge in attempt 1 is gone).
+- R15 `docking.on_forces_merged(event)` clears `storage.force_tier[event.source_index]`
+  (a merged force's index can be reused by a later force); registered in control.lua
+  only (rule 7). Event and field confirmed with api.py (`source_index: uint32 - The
+  index of the destroyed force`).
+- Carried forward from the review's extra note (for M4/M6, not code yet): after
+  `on_research_reversed`, `data.drones` can exceed `capacity_for(force)`;
+  `dock_drones` handles it (`room <= 0`), and M4's "slots full" and M6's rebalancing
+  must treat `capacity - drones` as possibly negative.
+- ftest `--milestone M3` run 1 after the fixes: `RESULT: M3 PASSED` (pass=103
+  fail=0 pending=0), no error/warning lines in factorio-current.log.
 
 ### M3 (2026-12-02, attempt 1)
 - Open review items first: R11 (`pads.on_rotate` skips pads marked
@@ -296,23 +330,22 @@ behavior and accept plain-table writes.
     group section are unclear — the GUI treats the group itself as the filter). If the
     desktop check shows a group section with real requests losing them on rotation, fix
     in M3 or drop the `group == ""` condition.
-15. U15 (M3) — `strip_drone_requests` clears drone filters from ALL manual sections,
-    including named-group ones. Per U14/R12 a group section's filters live in the
-    force-wide shared logistic group, so clearing a pad's drone slot there also removes
-    that drone request for every other point using the group. Deliberate: "bots must
-    never deliver drones" is the invariant, and the alternative (skip group sections)
-    leaves a hole. Non-drone filters in the group are untouched (only drone slots are
-    cleared). The test only exercises an ungrouped section — desktop check: a pad whose
-    manual section uses a named group with drones + other items loses only the drone.
-16. U16 (M3) — the tier cache follows SPEC (`storage.force_tier`, reset on research
-    events) but `docking.update` ALSO refreshes it from `force.technologies` every
-    30-tick pass — only two direct lookups, so the cache can never go stale by more
-    than one pass even if a research event is missed. Reason: the api.py field list for
-    `on_research_finished`/`on_research_reversed` shows only `research`/`by_script`
-    (no `force` — I used `event.research.force`), and the test researches by setting
-    `.researched = true` from script; I did not want to bet the milestone on the event
-    firing for script-research. If the reviewer wants strict event-only invalidation,
-    delete the one refresh line in `docking.update`.
+15. U15 (M3, rewritten per R13) — `strip_drone_requests` now distinguishes section
+    kinds: ungrouped manual sections get their drone slots `clear_slot`-ed in place;
+    named-group manual sections are deactivated as a whole (`section.active = false`),
+    because their filters live in the force-wide shared logistic group and clearing
+    them would delete the drone request for every other entity/character using that
+    group. Already-inactive sections are skipped, so the text appears once per real
+    change. Headless only exercises the ungrouped path (the test's section is plain) —
+    desktop check (D4): a pad with a named-group section requesting drones + other
+    items loses nothing in the group, its section goes inactive with the flying text,
+    and reactivating it turns it off again with the text; then press R and confirm the
+    section survives rotation still inactive.
+16. U16 (M3, resolved per R14 attempt 2) — the per-pass cache refresh was deleted as
+    the reviewer ruled: tier invalidation is event-driven only (four research-family
+    events + `on_forces_merged`), reads go through `tier_for`. The M3 re-run passing
+    the "tier 2 → 30 capacity + leftover drones docking" checks proves the event path
+    works for script `tech.researched = true`, as the reviewer said.
 17. U17 (M3) — docked drones are a plain count (`data.drones`); `inv.remove` without a
     quality key decides which qualities it consumes (not probed), and mixed qualities
     would dock as identical drones. Matches the SPEC storage sketch and v1 (no quality);
