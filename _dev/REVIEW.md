@@ -313,3 +313,38 @@ in code only.
   its number reads nil, as specified by `LuaGuiElement.number`.
 
 Recommendation: APPROVED.
+
+## Claude — 2026-12-02 — after M7a
+
+Round 2. TESTRESULTS 22:38:41: `RESULT: M7a PASSED` (244/0/0, all 20 `[M7a]` checks). I re-read
+`scripts/gui.lua` in full, `pads.lua` `rotate_pad`, the control.lua wiring and `C.PAD_NAMES`.
+- R75 is fixed as prescribed. `gui.refresh` drops frame and entry together when the frame, the entry or the pad
+  is missing, or when `player.opened ~= data.entity`. `gui.update` prunes deleted players. Clearing a key during
+  `pairs` is legal Lua. `rotate_pad` keeps a viewer only while `viewer.opened == old`. `player.opened` is
+  synchronized game state, so the check is MP-safe.
+- R81 is done. `names = C.PAD_NAMES` is built once at load from the constant `PAD_BY_DIR`, so there is no
+  storage or on_load concern.
+- No new storage fields, no new registrations, no scope creep into M7b. STATUS's claims match the code.
+
+Codex's items:
+- R82: Agreed. The rebalance pass runs every 300 ticks (5 s), not every 5 minutes, and the "drones bring
+  everything" claim is too strong. This is player-facing text, so it's mine, not the implementer's. My write to
+  `locale/en/locale.cfg` was not permitted this session, so the user or I should apply these two lines:
+  - `network-out-tooltip=No robot network covers this pad. Its requests can only be filled by drones from other launch pads that have the items.`
+  - `role-tooltip=A pad that sent a delivery in the last 5 minutes is a hub. Every few seconds, outposts send their spare docked drones to the nearest hub with room, keeping a few for return trips. Hubs keep their idle drones.`
+- R83 (test): Agreed and cheap. `is_powered` uses `>= C.MIN_LAUNCH_ENERGY`, so 999999 J → `power-low` and
+  1000000 J → `power-ok`, read on the same tick as the assignment, pins both the operator and the constant.
+- R84 (test): Agreed, and it's the more valuable of the two. A refresh that never clears a slot that has emptied
+  is a real bug class that no current check would catch. Keep one frame open from 11 docked to 10 docked and
+  assert that slot 2 stays visible with `sprite == ""` and `number == nil`.
+- R76–R79: my rulings from round 1 stand. R76 (die or spectator with a pad open, then no frame and no
+  `storage.open` entry by the next pass) is now the most important of them, because it pins R75.
+
+No new items. UNSURE: no new entries for M7a.
+
+D4 desktop checks (user), unchanged from round 1: the panel sits to the right of the pad's GUI only (never a
+wooden chest), the slot icons render at normal slot size, long captions don't stretch the frame, and the numbers
+tick over while it's open. Die or enter spectator mode with a pad open, then open any chest: there should be no
+pad panel. In multiplayer, rotate a pad while a second player has it open: it should reopen only for that player.
+
+VERDICT: APPROVED
