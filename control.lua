@@ -19,8 +19,10 @@ local function ensure_storage()
   storage.next_id = storage.next_id or 1
   storage.next_flight_id = storage.next_flight_id or 1
   storage.force_tier = storage.force_tier or {}
-  -- M5b: dispatcher rotation cursors (pad groups per surface, needs per pad).
-  storage.dispatch_rot = storage.dispatch_rot or { pad = {}, need = {} }
+  -- M5b (R52): dispatcher pass counter, bumped once per dispatch pass (v1's
+  -- storage.dispatch_round). The across-pass pad/request rotation is derived from
+  -- it; the old storage.dispatch_rot cursors are gone (D5, no migration).
+  storage.dispatch_round = storage.dispatch_round or 0
 end
 
 script.on_init(ensure_storage)

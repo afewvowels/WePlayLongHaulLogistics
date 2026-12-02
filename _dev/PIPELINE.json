@@ -148,7 +148,7 @@
     },
     "M5b": {
       "title": "priorities and taking turns (issue #14 \u00b7 part of #6 \u00b7 `scripts/dispatcher.lua`)",
-      "phase": "review",
+      "phase": "fix_review",
       "attempts": 1,
       "review_rounds": 1,
       "escalations": 0,
@@ -178,6 +178,9 @@
     }
   },
   "events": [
+    "2026-12-02 20:10  M5b: junior exited 0; orchestrator ftest -> RESULT: M5b PASSED",
+    "2026-12-02 20:01  M5b: junior attempt 1/5 (fixing review items)",
+    "2026-12-02 20:01  M5b: VERDICT CHANGES",
     "2026-12-02 19:59  M5b: codex first pass recommends CHANGES",
     "2026-12-02 19:58  M5b: review round 1 by codex then claude",
     "2026-12-02 19:58  M5b: junior exited 0; orchestrator ftest -> RESULT: M5b PASSED",
@@ -254,9 +257,6 @@
     "2026-12-02 17:04  M5a: the test has no [M5a] checks yet - the test-writer goes first",
     "2026-12-02 17:04  run started (M0 to M5a)",
     "2026-12-02 17:04  new milestone(s) from SPEC.md: M5a, M5b, M5c",
-    "2026-12-02 17:04  milestone(s) no longer in SPEC.md, dropped: M5",
-    "2026-12-02 16:48  stopped with Ctrl+C (run again to resume)",
-    "2026-12-02 16:31  M5: test-writer (junior) attempt 2",
-    "2026-12-02 16:31  M5: test validation FAILED: PROBLEMS: the reference build fails the test, so the test (not the reference) is wrong"
+    "2026-12-02 17:04  milestone(s) no longer in SPEC.md, dropped: M5"
   ]
 }

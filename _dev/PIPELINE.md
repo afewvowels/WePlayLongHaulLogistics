@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-02 19:59
+**Updated:** 2026-12-02 20:10
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -15,7 +15,7 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M3 drone slots and research tiers (issue #4 | done | 1 | 2 | 0 | RESULT: M3 PASSED |
 | M4 flights (issue #5 · `scripts/flights.lua | done | 1 | 2 | 0 | RESULT: M4 PASSED |
 | M5a shortfalls and suppliers (issue #13 · pa | done | 1 | 2 | 0 | RESULT: M5a PASSED |
-| M5b priorities and taking turns (issue #14 · | review | 1 | 1 | 0 | RESULT: M5b PASSED |
+| M5b priorities and taking turns (issue #14 · | fix_review | 1 | 1 | 0 | RESULT: M5b PASSED |
 | M5c loads and the automatic pass (issue #15  | implement | 0 | 0 | 0 |  |
 | M6 rebalancing (issue #7 · `scripts/rebalan | implement | 0 | 0 | 0 |  |
 | M7 pad panel (issue #8 · `scripts/gui.lua`) | implement | 0 | 0 | 0 |  |
@@ -23,6 +23,9 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M9 blueprints, settings paste, polish (issu | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-02 20:10  M5b: junior exited 0; orchestrator ftest -> RESULT: M5b PASSED
+- 2026-12-02 20:01  M5b: junior attempt 1/5 (fixing review items)
+- 2026-12-02 20:01  M5b: VERDICT CHANGES
 - 2026-12-02 19:59  M5b: codex first pass recommends CHANGES
 - 2026-12-02 19:58  M5b: review round 1 by codex then claude
 - 2026-12-02 19:58  M5b: junior exited 0; orchestrator ftest -> RESULT: M5b PASSED
@@ -100,6 +103,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 17:04  run started (M0 to M5a)
 - 2026-12-02 17:04  new milestone(s) from SPEC.md: M5a, M5b, M5c
 - 2026-12-02 17:04  milestone(s) no longer in SPEC.md, dropped: M5
-- 2026-12-02 16:48  stopped with Ctrl+C (run again to resume)
-- 2026-12-02 16:31  M5: test-writer (junior) attempt 2
-- 2026-12-02 16:31  M5: test validation FAILED: PROBLEMS: the reference build fails the test, so the test (not the reference) is wrong

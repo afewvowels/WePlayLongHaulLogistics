@@ -13,7 +13,7 @@ Started: 2026-12-02
 | M3 | #4 | done (attempt 2: review fixes R13–R15, run 1) | `RESULT: M3 PASSED` (pass=103 fail=0 pending=0) |
 | M4 | #5 | done (attempt 2: review fixes R19, R21-surface, R22, R23 + nits R29-R31) | `RESULT: M4 PASSED` (pass=128 fail=0 pending=0) |
 | M5a | #13 | done (attempt 2: review fixes R46, R40, R47 + R39 split; R38/R37 in attempt 1) | `RESULT: M5a PASSED` (pass=168 fail=0 pending=0) |
-| M5b | #14 | done (attempt 1, run 1) | `RESULT: M5b PASSED` (pass=188 fail=0 pending=0) |
+| M5b | #14 | done (attempt 2: review fixes R52, R55, R57; R53/R54/R56 test items marked REPLY) | `RESULT: M5b PASSED` (pass=188 fail=0 pending=0) |
 | M5c | #15 | not started | |
 | M6 | #7 | not started | |
 | M7 | #8 | not started | |
@@ -22,6 +22,55 @@ Started: 2026-12-02
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M5b review 1 fixes (2026-12-02, attempt 2)
+Fixed the open implementer items from the after-M5b reviews — R52 (blocking, Codex,
+Claude agreed), R55 (Claude downgraded to nit and asked the implementer to do it in
+the same pass) and R57 (nit, optional, done). R53/R54/R56 are test-file items:
+marked `— REPLY` (tests are read-only for the implementer, WORKFLOW ownership
+table), left with the reviewer/user with Claude's rulings noted. Files touched:
+`scripts/dispatcher.lua` (ordering), `control.lua` (one storage field), REVIEW.md
+markers, this file. No new event registrations (rule 7 — the automatic 60-tick pass
+stays M5c), no locale, no data/settings change, test files untouched.
+
+- R52 — across-pass rotation now works exactly like v1's `dispatch_all` +
+  `serve_level`, replacing attempt 1's persisted "advance past the last shipped
+  pad/request" cursors (which repeat the same starter whenever every member ships
+  — the common case):
+  - `storage.dispatch_round` (persistent, initialised in control.lua's
+    `ensure_storage`) is bumped once per `dispatch()` pass, including empty passes.
+  - `serve_group(pass, round, members, candidates)`: the pad offset per priority
+    group is `round % #members` over the id-sorted members; each pad's request
+    cursor is PASS-LOCAL (a plain local table) and starts at `round % #needs`,
+    advanced one past each tried request within the pass. Needs are sorted by
+    `key` before the offset is applied (v1's order, independent of the compiled
+    filter order). The one-drone-per-pad-per-round cap (the `break` on success) is
+    preserved; the rounds still stop after one ships nothing.
+  - `storage.dispatch_rot`, its `ensure_storage` line and `rotation_state()` are
+    deleted (grep: no users left) — this also removes the unbounded
+    `rot.need[pad_id]` entries for removed pads. No migration needed (D5); a
+    leftover table in a dev save is harmless (Claude's note).
+- R55 — `set_priority` now requires a live entity:
+  `if not (data and data.entity and data.entity.valid) then return false end`
+  (same pattern as `flights.send`), so an orphaned record inside the
+  `on_object_destroyed` window is refused.
+- R57 — `serve_group` marks `need.stuck = true` on the first failed
+  `send_one_drone` and skips it in later rounds of the same pass (v1 does the
+  same): within one pass stock and docked drones only go down, so a need that
+  cannot find a supplier can never succeed later in that pass. Costs stay at one
+  `find_supplier` scan per hopeless need per pass — matters once M5c runs the pass
+  every 60 ticks.
+- Evidence: `ftest --milestone M5b` run 1 after the fixes: `RESULT: M5b PASSED`
+  (pass=188 fail=0 pending=0). All `[M5b]` checks green, incl. the two the old
+  cursors only passed by luck of single-shipment passes: S5 (pass A winner p15,
+  pass B's restocked drone goes to the skipped p25 — the counter flip decides) and
+  S6b (X ships solid-fuel in pass A, Y ships iron-gear-wheel — the OTHER item — in
+  pass B); all `[M0]`–`[M5a]` checks still green (168 of them). No error/warning/
+  traceback lines in factorio-current.log outside `[TEST]` ("the whole step
+  sequence finished").
+- FORWARD NOTE for M5c: the automatic 60-tick pass must call the SAME
+  `dispatcher.dispatch()` so it bumps the same `storage.dispatch_round` — rotation
+  across automatic passes comes free from the counter.
 
 ### M5b (2026-12-02, attempt 1)
 Open review items first: R51 (the only open implementer item) — `C.item_key(name,
@@ -53,14 +102,9 @@ locale, no data/settings change, test files untouched.
     the near supplier before either gets a second). Rounds continue until one ships
     nothing — "until no pad can get another drone" (S4: 4 drones / 3 pads ends
     {1,1,2} with both suppliers drained; S4b: 2 pads share 2 drones 1+1).
-  - Rotation across passes (S5/S6b): both cursors live in `storage.dispatch_rot`
-    (`pad[surface_index][priority]`, `need[pad_id]`) and advance PAST what was last
-    shipped; failed attempts don't move any cursor. Two consecutive same-tick passes
-    therefore start at the next pad / next request (pass A's winner already consumed
-    its turn at the old cursor, so B's cursor points at the pass-A loser). No
-    upvalue state; created in `control.lua`'s `ensure_storage` AND lazily in
-    `rotation_state()` so an old save needs no migration (D5). Stale `need` entries
-    for removed pads are harmless (ids are never reused; `next_id` only counts up).
+  - Rotation across passes (S5/S6b): [SUPERSEDED by attempt 2 / R52 — this was
+    `storage.dispatch_rot` with continuing cursors; the shipped mechanism is now the
+    persistent `storage.dispatch_round` per-pass counter.]
   - `dispatcher.set_priority(unit_number, p)` (remote, SPEC M5b row): unknown pad or
     non-number/NaN → false; otherwise `data.priority` is set to the value floored and
     clamped to 0-255 and it returns true. `pad()` already reported `priority` since
@@ -618,6 +662,8 @@ behavior and accept plain-table writes.
     invalidates them on load if gone). v1 (1.1) did the same, and the API page confirms storage
     takes "plain data and LuaObjects". If the reviewer prefers unit numbers + a rebind pass on
     load, say so before M3 builds on it.
+    (Resolved by Claude's U12 answer after M2: keep the refs, check `.valid` before every use,
+    no rebind pass — which is what the code already does.)
 13. U13 (M2 review) — the R9 `trash_not_requested` carry-over is implemented as asked, but
     headless I could not make the flag stick at all: on a freshly created pad (logistics
     researched, a manual request set) writing `point.trash_not_requested = true` read back
@@ -712,31 +758,34 @@ behavior and accept plain-table writes.
     (U24–U27 resolved by Claude's after-M5a review: U24 (a)/(b) confirmed, U25 merging
     kept for M5b, U26 "normal" mapping kept (R47 only fixed the comment), U27 M5b will
     replace the order — reuse the three helpers.)
-28. U28 (M5b) — rotation mechanism: the SPEC only says "the pad and the request that
-    go first rotate from one pass to the next". I implemented CONTINUING CURSORS (advance
-    one step past the last pad/need that actually shipped; failed attempts move nothing)
-    instead of an unconditional "+1 at every pass". For the tested stories both give the
-    same flip between consecutive passes (S5, S6b); the cursor form additionally guarantees
-    "the next pass starts right after whoever went last" even when only one member can
-    ship, and never rotates a group that shipped nothing. Say the word if a strict +1-per-
-    pass (or a per-surface global counter) is preferred.
-29. U29 (M5b) — cursor indices are into the CURRENT pass's member/need lists (sorted by
-    pad id / request-slot order). When membership changes between passes (needs appear or
-    get covered, priorities change via set_priority), an index can point at a different
-    pad than "the next one" under the old list — inherent to any index-based rotation.
-    Fairness over repeated passes is unaffected; the tests' levelled same-tick scenarios
-    are exact.
+28. U28 (M5b) — rotation mechanism: [RESOLVED by R52, implemented in attempt 2] the
+    continuing-cursor design was wrong (it repeats the starter whenever every member
+    ships). The shipped code uses the strict per-pass counter as Claude ruled: a
+    persistent `storage.dispatch_round` bumped once per `dispatch()` (empty passes
+    included), pad offset `round % #members`, pass-local request cursor starting at
+    `round % #needs` — a faithful port of v1 `dispatch_all`/`serve_level`.
+29. U29 (M5b) — cursor indices: [RESOLVED with R52] indices are computed per pass from
+    `storage.dispatch_round` over the current sorted lists, exactly v1's behaviour;
+    membership changes between passes shift who goes first, which Claude ruled fine.
+    No persisted index can point at a stale list anymore (`storage.dispatch_rot` gone).
 30. U30 (M5b) — round model: SPEC says "one drone per pad per round" AND "within a pad,
-    its requests take turns the same way". I capped each PAD at one drone per round, and
-    within a round the pad walks its needs from its cursor until one ships (so a need with
-    no supplier doesn't burn the pad's round). An alternative reading — each NEED capped at
-    one drone per round, pads unlimited — passes every M5b check too (S6's message phrase-
-    matches that reading); no test distinguishes them (multi-need pads never share their
-    priority group with sendable competition).
+    its requests take turns the same way". Each PAD gets one drone per round, and inside
+    a round the pad walks its needs from its cursor until one ships (a need with no
+    supplier doesn't burn the pad's round — and since R57 marks it stuck, it isn't
+    retried at all this pass). Confirmed by Claude's U30 answer: v1 does the same (the
+    `break` after a successful `send_one_drone`); R54's proposed test would pin it.
 31. U31 (M5b) — `set_priority` returns true/false like `send` (SPEC lists no return
     value); non-numbers/NaN rejected, floats floored, out-of-range clamped to 0-255.
-    `storage.dispatch_rot` is created in ensure_storage AND lazily in the dispatcher
-    (belt and braces for saves predating M5b).
+    Since attempt 2 it also refuses a pad whose entity is gone (R55). The lazy
+    `rotation_state()` is gone with R52; the only M5b state is `storage.dispatch_round`
+    (initialised in `ensure_storage`).
+32. U32 (M5b attempt 2) — the round counter is GLOBAL to the mod (one counter for all
+    surfaces and all priority groups), exactly like v1's single `storage.dispatch_round`.
+    Claude's R52 note ("the pad offset is `round % #pads` for each priority group")
+    reads that way too, but with multiple surfaces a group's starter now advances with
+    dispatches triggered by traffic on ANY surface. v1 parity and rotation is still
+    fair within a surface (the same round feeds all groups); flag in case a per-surface
+    counter is preferred.
 
 ## Resolved
 - (M3) U11: done — `scripts/remote.lua` now takes `capacity`/`payload` from
