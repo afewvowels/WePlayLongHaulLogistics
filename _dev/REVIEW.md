@@ -347,3 +347,7 @@ No new items. Locale: nothing new; the M7b strings are final.
 D4 desktop checks for issue #12 are unchanged from my two earlier M7b sections (R85/R86/R88/R89/R92/R93/R96 steps).
 
 VERDICT: APPROVED
+
+## Test ideas for later — M8 (from the test review, not blocking; for the test owner)
+- Row 3 doesn't check what the `set_stats(C, nil, ...)` call returns.
+- In the in-flight check, A's at-pad value dropping to 4 can't be seen, because at-pad isn't mapped to any signal. That is exactly what the previous review asked for. A future version could map at-pad to its own signal so the drop shows up.

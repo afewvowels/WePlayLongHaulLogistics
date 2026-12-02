@@ -145,3 +145,41 @@ Run the scenarios in this order; the timings of 5 and 6 depend on it.
 | 6 | Hub status ends 5 minutes after the last supply (runs LAST) | First remove every pad from the earlier scenarios (`t.remove`, second surface included) and wait until `flights() == 0`, so no old hub can expire into this one. Then H6: 10 drones, made a hub at tick T (9 docked). H6b: 3 drones, made a hub at T + 1000. | `rebalance()` at T + 17000, and again at T + 18060 | At T + 17000: H6 has 9 docked and 1 job queued (still a hub: it keeps its drones). At T + 18060: H6 has exactly 2 docked (no longer a hub) and H6b received 7. |
 
 About 14 checks. Give `test.ticks` about 21000: scenario 6 waits 18000 ticks on its own.
+
+## M7a
+
+_The planner's plan, as given to the test-writer; the built `M7a.lua` may include changes the test review asked for._
+
+Open a pad with `t.player.opened = pad`, after teleporting the player to a free spot about
+4 tiles from it (`find_non_colliding_position("character", ...)`): an entity's GUI closes when its player is out of
+reach. Read captions as tables: `frame.drone_label.caption[2]` is the
+first argument. No research unless a row says so (2 slots, 20 drones per pad). Wait 2 ticks after opening or closing
+before checking.
+
+| # | Rule | Setup | Do | Expect |
+|---|---|---|---|---|
+| 1 | Opening builds the panel, docking waiting drones first | Pad P1 at (40, 0), empty. | In one tick: put 13 drones in P1's chest, then open it | `wp_long_haul_panel` exists. `drone_label` caption is `{"wp-long-haul.drones-count", 13, 20}`. Slots 1-2 visible, 3-4 not. Slot 1 number 10, slot 2 number 3. |
+| 2 | Traffic, power and role labels | P1 also holds 50 iron; pad P2 at (80, 0). Before opening: `send(P1, P2, "iron-plate", 50)` (P1 unpowered, so the job stays queued). | Open P1 | `traffic_label` is `{"wp-long-haul.traffic", 1, 0}`, `drone_label` shows 12 docked, `power_label` is `power-low`, `role_label` is `{"wp-long-haul.role-outpost", 2}` |
+| 3 | It refreshes every 30 ticks while open | P1 still open. | Set P1's power helper to 2 MJ on every poll; put 5 more drones into P1's chest | Within 70 ticks: `drone_label` shows 17, slot 2 number 7, `power_label` is `power-ok` |
+| 4 | Slots follow the research tier | P1 still open. | Research Cargo capacity 1 | Within 70 ticks: slot 3 is visible, slot 4 isn't, and `drone_label`'s capacity is 30 |
+| 5 | Closing removes the panel | P1 still open. | `t.player.opened = nil` | No `wp_long_haul_panel` |
+| 6 | Hub role and network labels | Pad P3 at (-40, 40): 10 wood, 1 drone; requester Q3 at (-40, 50) requests 10 wood; `dispatch()` (P3 is now a hub). Pad P4 at (-40, -40) next to a roboport at (-34, -40). | Open P3, check, close; open P4, check | P3: `role_label` is `{"wp-long-haul.role-hub"}`, `network_label` is `network-out`. P4: `network_label` is `network-in` |
+| 7 | Other entities get no panel | A wooden chest at (0, -40). | Open it | No `wp_long_haul_panel` |
+
+About 14 checks.
+
+## M7b
+
+_The planner's plan, as given to the test-writer; the built `M7b.lua` may include changes the test review asked for._
+
+Same opening rules as M7a.
+
+| # | Rule | Setup | Do | Expect |
+|---|---|---|---|---|
+| 1 | A new pad's panel shows the defaults | Pad P1 at (40, 0). | Open it | `wp_priority.text == "50"`; `wp_fill_switch.switch_state == "left"`; `wp_read_stats.state == true`; `wp_stats` holds exactly 4 choose-elem-buttons, all enabled, whose `elem_value.name`s are the four default signals in order and whose `tags.wp_stat` are available, at_pad, inbound, network |
+| 2 | The controls show the pad's current settings | Pad P2 at (-40, 0): `set_priority(P2, 200)`, `set_fill(P2, true)`. | Open it | `wp_priority.text == "200"`; `wp_fill_switch.switch_state == "right"` |
+| 3 | Reopening shows changes made while closed | P2. | Close it, `set_priority(P2, 7)`, `set_fill(P2, false)`, open it again | `wp_priority.text == "7"`; switch is `"left"` |
+| 4 | The textfield only takes whole, positive numbers | P2 open. | Read the element | `numeric == true`, `allow_decimal == false`, `allow_negative == false` |
+
+About 8 checks. DESKTOP CHECKs for issue #12: typing 300 sets 255; the switch changes the mode; unticking the
+checkbox disables the four pickers; picking a signal changes it; clicking a full slot gives 10 drones.

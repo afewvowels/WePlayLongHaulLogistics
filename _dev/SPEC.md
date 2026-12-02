@@ -48,7 +48,7 @@ WePlayLongHaulLogistics/
     rebalancing.lua  M6  hubs, reserves, sending idle drones home
     gui.lua          M7a-b the pad panel
     circuits.lua     M8  statistics signals, circuit-set requests
-    blueprints.lua   M9  blueprint tags, settings paste, setting changes
+    blueprints.lua   M9a blueprint tags, settings paste (M9b's polish goes where it fits: flights.lua, control.lua)
   prototypes/        starter files + any data-stage files you add
 ```
 `require` paths: `require("scripts.pads")`. Modules may require each other (e.g. dispatcher needs flights to queue jobs),
@@ -116,6 +116,7 @@ Hidden helper flags: `not-on-map, not-blueprintable, not-deconstructable, not-se
 | `flights()` | M4 | drones in the air |
 | `dispatch()`, `rebalance()` | M5a / M6 | run one dispatch / rebalance pass right now |
 | `set_priority(unit_number, p)`, `set_fill(unit_number, bool)` | M5b / M5c | change a pad's settings, like the GUI does |
+| `set_stats(unit_number, read_stats, signals)` | M8 | like the panel's statistics controls: sets `read_stats` (unless nil); if `signals` is given, it replaces all four choices (`{available = SignalID or nil, at_pad = ..., inbound = ..., network = ...}`; a missing key = no signal). `true`, or `false` if not a pad |
 
 ## Approved APIs (Factorio 2.1.25; check anything else with api.py)
 `script.on_init/on_configuration_changed/on_event/on_nth_tick/register_on_object_destroyed`,
@@ -266,24 +267,6 @@ The panel is built in two parts: M7a shows the pad's state, M7b adds the control
   drones; an empty slot shows no sprite and no number.
 - While the panel is open, all of the above refreshes every 30 ticks.
 
-**Test plan for M7a.** Open a pad with `t.player.opened = pad`, after teleporting the player to a free spot about
-4 tiles from it (`find_non_colliding_position("character", ...)`): an entity's GUI closes when its player is out of
-reach. Read captions as tables: `frame.drone_label.caption[2]` is the
-first argument. No research unless a row says so (2 slots, 20 drones per pad). Wait 2 ticks after opening or closing
-before checking.
-
-| # | Rule | Setup | Do | Expect |
-|---|---|---|---|---|
-| 1 | Opening builds the panel, docking waiting drones first | Pad P1 at (40, 0), empty. | In one tick: put 13 drones in P1's chest, then open it | `wp_long_haul_panel` exists. `drone_label` caption is `{"wp-long-haul.drones-count", 13, 20}`. Slots 1-2 visible, 3-4 not. Slot 1 number 10, slot 2 number 3. |
-| 2 | Traffic, power and role labels | P1 also holds 50 iron; pad P2 at (80, 0). Before opening: `send(P1, P2, "iron-plate", 50)` (P1 unpowered, so the job stays queued). | Open P1 | `traffic_label` is `{"wp-long-haul.traffic", 1, 0}`, `drone_label` shows 12 docked, `power_label` is `power-low`, `role_label` is `{"wp-long-haul.role-outpost", 2}` |
-| 3 | It refreshes every 30 ticks while open | P1 still open. | Set P1's power helper to 2 MJ on every poll; put 5 more drones into P1's chest | Within 70 ticks: `drone_label` shows 17, slot 2 number 7, `power_label` is `power-ok` |
-| 4 | Slots follow the research tier | P1 still open. | Research Cargo capacity 1 | Within 70 ticks: slot 3 is visible, slot 4 isn't, and `drone_label`'s capacity is 30 |
-| 5 | Closing removes the panel | P1 still open. | `t.player.opened = nil` | No `wp_long_haul_panel` |
-| 6 | Hub role and network labels | Pad P3 at (-40, 40): 10 wood, 1 drone; requester Q3 at (-40, 50) requests 10 wood; `dispatch()` (P3 is now a hub). Pad P4 at (-40, -40) next to a roboport at (-34, -40). | Open P3, check, close; open P4, check | P3: `role_label` is `{"wp-long-haul.role-hub"}`, `network_label` is `network-out`. P4: `network_label` is `network-in` |
-| 7 | Other entities get no panel | A wooden chest at (0, -40). | Open it | No `wp_long_haul_panel` |
-
-About 14 checks.
-
 ### M7b: the panel's controls (issue #17 · part of #8 · tests: junior · `scripts/gui.lua`)
 Added to the M7a frame, below the slots:
 - A textfield `wp_priority` (`numeric = true`, `allow_decimal = false`, `allow_negative = false`) showing the pad's
@@ -299,29 +282,80 @@ Added to the M7a frame, below the slots:
   refreshes the panel.
 - Headless tests can't click or type, so those four handlers are checked by review and on the desktop (D4).
 
-**Test plan for M7b.** Same opening rules as M7a.
+### M8: circuit network (issue #9 · tests: junior · `scripts/circuits.lua`)
+- Every 30 ticks, each pad's hidden combinator outputs its statistics while `read_stats` is on: available = docked
+  drones, at_pad = docked + jobs waiting on its runway, inbound = drones flying to it, network = every drone of the
+  surface (docked or waiting at any pad, plus every drone in the air). Each goes out on its chosen signal (M7b);
+  two statistics on one signal add up; a statistic with no signal isn't output. With `read_stats` off, the
+  combinator outputs nothing.
+- Only write to the combinator when the values change: the pad remembers what it last wrote.
+- The buffer chest's own circuit setting "set requests" still works; drone signals must never become requests
+  (drone requests are removed, M3). Checked by review and on the desktop (D4).
+- Remote: `set_stats(unit_number, read_stats, signals)`.
+
+**Test plan for M8.** Read a pad's output from its hidden combinator: the `wp-long-haul-pad-signals` entity at the
+pad's position, `get_control_behavior()`, its first section's `filters` (`value.name` → `min`); a signal that isn't
+there counts as 0. Wait 35 ticks after a change before reading. Pads unpowered; positions (40, 40), (80, 40),
+(40, 80), (80, 80) for A, B, C, D; no other drones on the surface.
 
 | # | Rule | Setup | Do | Expect |
 |---|---|---|---|---|
-| 1 | A new pad's panel shows the defaults | Pad P1 at (40, 0). | Open it | `wp_priority.text == "50"`; `wp_fill_switch.switch_state == "left"`; `wp_read_stats.state == true`; `wp_stats` holds exactly 4 choose-elem-buttons, all enabled, whose `elem_value.name`s are the four default signals in order and whose `tags.wp_stat` are available, at_pad, inbound, network |
-| 2 | The controls show the pad's current settings | Pad P2 at (-40, 0): `set_priority(P2, 200)`, `set_fill(P2, true)`. | Open it | `wp_priority.text == "200"`; `wp_fill_switch.switch_state == "right"` |
-| 3 | Reopening shows changes made while closed | P2. | Close it, `set_priority(P2, 7)`, `set_fill(P2, false)`, open it again | `wp_priority.text == "7"`; switch is `"left"` |
-| 4 | The textfield only takes whole, positive numbers | P2 open. | Read the element | `numeric == true`, `allow_decimal == false`, `allow_negative == false` |
+| 1 | Default signals and values | A: 5 drones, 50 iron. B: empty | Wait until A has 5 docked, then 35 ticks | A outputs drones-available 5, drones-total 5, drones-inbound 0, network-drones 5 |
+| 2 | Waiting jobs, inbound and the network total | A, B as above | `send(A, B, iron, 50)`; wait 35 ticks | A: available 4, total 5. B: inbound 1, available 0. Both: network-drones 5 |
+| 3 | `read_stats` off outputs nothing | C: 3 drones | `set_stats(C, false, nil)`; wait 35 ticks | C's combinator outputs nothing (no filter above 0) |
+| 4 | Two statistics on one signal add up; unset ones are left out | B (0 docked, 1 inbound) | `set_stats(B, true, {available = signal-A, inbound = signal-A})`; wait 35 ticks | B outputs signal-A = 1 and nothing else |
+| 5 | Values are only written when they change | D: 2 drones, defaults | Wait 35 ticks; overwrite D's combinator section with only signal-Z = 99; wait 35 ticks; then put 1 more drone in D's chest and wait 35 ticks | after the first wait, signal-Z = 99 is still there (nothing changed, so nothing was written); after the extra drone, signal-Z is gone and drones-available is 3 |
 
-About 8 checks. DESKTOP CHECKs for issue #12: typing 300 sets 255; the switch changes the mode; unticking the
-checkbox disables the four pickers; picking a signal changes it; clicking a full slot gives 10 drones.
+About 12 checks. DESKTOP CHECK for issue #12: a pad set to "set requests" from a circuit takes item requests from
+the wire, and its own drone signals never turn into drone requests.
 
-### M8: circuit network (issue #9 · `scripts/circuits.lua`)
-Every 30 ticks each pad's hidden combinator outputs its statistics (if `read_stats`): available = docked,
-at_pad = docked + waiting, inbound = drones flying in, network = all drones on the surface, each on its chosen signal
-(two stats on one signal add up). Only write when the values change. The buffer chest's own "set requests" circuit
-mode sets requests; drone signals must not become requests.
+### Blueprints and polish: M9a, M9b (issue #10)
+M9a carries pad settings through blueprints and copy-paste; M9b is the polish (settings, cargo icons, updates).
 
-### M9: blueprints, settings paste, polish (issue #10 · `scripts/blueprints.lua`)
-Blueprints store pads as placers with direction and tags (`wp_fill`, `wp_priority`, `wp_read_stats`, `wp_stat_signals`,
-`wp_request_filters`), and building from tags restores them. Copy-paste between pads copies fill, priority and
-statistics settings. Setting changes apply at once (map dots on/off for flights in the air). Alt-mode cargo icon above
-loaded drones. `on_configuration_changed` drops dead pads and registers unregistered ones.
+### M9a: blueprints and settings paste (issue #18 · part of #10 · tests: junior · `scripts/blueprints.lua`)
+- **Saving**: when a blueprint is set up (`on_player_setup_blueprint`), each pad in it becomes a placer with the pad's
+  direction and tags `wp_fill`, `wp_priority`, `wp_read_stats`, `wp_stat_signals` and `wp_request_filters` (the pad's
+  logistic sections, as the blueprint stored them), and the pad's own `request_filters` and `bar` are cleared.
+  Headless tests can't set up a player's blueprint: checked by review and on the desktop.
+- **Building**: a placer built with those tags (from a ghost: `on_built_entity`, `on_robot_built_entity`,
+  `script_raised_revive`, ...) gives a pad with the tagged fill, priority, statistics and request sections
+  (each section's filters, `multiplier` and `active`). Without tags, a new pad gets the defaults.
+- **Copy-paste** (`on_entity_settings_pasted`) from one pad to another copies fill, priority, `read_stats` and the
+  four signal choices (the game itself copies the requests).
+
+**Test plan for M9a.** A blueprint ghost is made with `surface.create_entity{name = "entity-ghost", inner_name =
+"wp-long-haul-pad-placer", position, direction, force, tags = {...}}` and built with
+`ghost.revive({raise_revive = true})`.
+
+| # | Rule | Setup | Do | Expect |
+|---|---|---|---|---|
+| 1 | A tagged ghost builds a pad with its settings | Ghost at (40, 0), direction east, tags: `wp_fill = true`, `wp_priority = 200`, `wp_read_stats = false`, `wp_stat_signals = {available = signal-A}`, `wp_request_filters = {sections = {{index = 1, multiplier = 2, filters = {{index = 1, name = "iron-plate", quality = "normal", comparator = "=", count = 100}}}}}` | Revive it | an east pad stands there; `pad()`: fill true, priority 200, direction east; its first logistic section has iron-plate min 100 in slot 1 and multiplier 2; after 35 ticks its combinator outputs nothing (`read_stats` false) |
+| 2 | Signal choices come from tags | Ghost at (80, 0), tags `wp_read_stats = true`, `wp_stat_signals = {available = signal-A}`, plus 2 drones put in the new pad | Revive; wait until 2 docked, then 35 ticks | its combinator outputs signal-A = 2 and none of the default signals |
+| 3 | No tags: defaults | Ghost at (40, 40), no tags | Revive | `pad()`: fill false, priority 50 |
+| 4 | Copy-paste copies the pad settings | Pad S at (80, 40): `set_fill(S, true)`, `set_priority(S, 7)`, `set_stats(S, true, {at_pad = signal-B})`. Pad D at (80, 80) with 1 drone | `D.copy_settings(S, t.player)` (raises `on_entity_settings_pasted`); wait until D has 1 docked, then 35 ticks | `pad(D)`: fill true, priority 7; D's combinator outputs signal-B = 1 and none of the defaults |
+
+About 10 checks. DESKTOP CHECKs for issue #12: blueprint pads facing different ways (the ghosts face the same way);
+rotate the blueprint (the pads turn with it); requests ride along; shift-right/left-click paste between two pads.
+
+### M9b: polish (issue #19 · part of #10 · tests: junior · `scripts/flights.lua`, `control.lua`)
+- **Map setting applies at once**: changing `wp-long-haul-show-map-drones` (`on_runtime_mod_setting_changed`) shows
+  or hides the map dot of every drone already in the air (`Flight.set_map_visible`).
+- **Alt-mode cargo icon**: a drone carrying cargo has the cargo's item icon riding above it, shown only in alt mode
+  (`only_in_alt_mode = true`, sprite `item/<name>`), on a small dark background; the icons go when the drone lands.
+- **Updates** (`on_configuration_changed`): forget pads whose entity is gone, register pad entities that have no
+  data (with defaults), and re-create missing hidden helpers. Checked by review and on the desktop.
+
+**Test plan for M9b.** Read the mod's render objects with `rendering.get_all_objects("WePlayLongHaulLogistics")`.
+The map setting is map-wide: set it back to `false` at the end of the file. Pads A at (-60, 0) with 1 drone and 50
+iron, B at (60, 0); power A (2 MJ each poll) after `send(A, B, iron, 50)`.
+
+| # | Rule | Setup | Do | Expect |
+|---|---|---|---|---|
+| 1 | A loaded drone carries an alt-mode icon | The drone is in the air | Look at the render objects | a sprite `item/iron-plate` with `only_in_alt_mode == true` exists |
+| 2 | Map dots follow the setting at once | The drone is in the air; the setting is `false` (default) | Find the flight's object with `render_mode == "chart"`; set `settings.global["wp-long-haul-show-map-drones"] = {value = true}`; next tick, look again; then set it back to `false` | before: it exists and isn't visible; after true: visible; after false again: not visible |
+| 3 | The icons go when the drone lands | The drone lands at B (B has the 50 iron) | Look at the render objects | no `item/iron-plate` sprite is left |
+
+About 6 checks.
 
 ## End of every milestone
 Update STATUS.md, run the milestone test, and finish with the RESULT line (see WORKFLOW.md).
