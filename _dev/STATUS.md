@@ -9,7 +9,7 @@ Started: 2026-12-02
 |---|---|---|---|
 | M0 | #1 | done (attempt 1, run 2) | `RESULT: M0 PASSED` (pass=19 fail=0 pending=51) |
 | M1 | #2 | done (attempt 1, run 1) | `RESULT: M1 PASSED` (pass=77 fail=0 pending=21) |
-| M2 | #3 | done (attempt 1, run 2) | `RESULT: M2 PASSED` (pass=92 fail=0 pending=11) |
+| M2 | #3 | done (attempt 2: review fixes R6–R10, run 1) | `RESULT: M2 PASSED` (pass=92 fail=0 pending=11) |
 | M3 | #4 | not started | |
 | M4 | #5 | not started | |
 | M5 | #6 | not started | |
@@ -20,6 +20,39 @@ Started: 2026-12-02
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M2 review 1 fixes (2026-12-02, attempt 2)
+R4/R5 were already marked done. Fixed the whole after-M2 review; only `scripts/pads.lua`
+changed (+ the REVIEW.md markers). Threw away probes under the scratch dir verified the
+engine facts (file deleted after the last run): a `set_requests` buffer chest lists a
+`type=circuit_controlled, is_manual=false` section in `point.sections`; `remove_section`
+returns false for it, true for manual; read-back filters (with `quality="normal"`,
+`comparator`) round-trip through `set_slot`; `destroy()` on a chest leaves 0 items on the
+ground; `input_networks`/`output_networks` read as `{red,green}` tables on the pad's
+behavior and accept plain-table writes.
+- R6: `read_sections` skips `not section.is_manual` sections; `write_sections` fetches
+  `point.get_section(i)` and only calls `remove_section` when `is_manual`. The circuit's
+  live values can no longer survive a rotation as a manual request; `set_requests`
+  restore re-materialises the engine section.
+- R7: `pads.on_rotate` uses `if not player.is_cursor_empty() then return end` instead of
+  the `cursor_stack.valid_for_read` check, so ghosts and library blueprints block rotation.
+- R8: extracted `pad_limit_hit(entity, event)`; `on_built` now applies it in the `is_pad`
+  branch too (only the three player/robot/platform events, as before), and `refuse_pad`
+  generalised from placers to any entity. Because `destroy()` eats container contents
+  (probe), a refused directly-built pad spills its just-built inventory first (marked for
+  deconstruction like the refund stack). Script builds/revives still bypass.
+- R9: `BEHAVIOR_KEYS` gained `input_networks`/`output_networks`; `read_behavior` snapshots
+  them as plain `{red=..., green=...}` copies (defensive against live-view tables; absent
+  when nil); reads/writes of all behavior keys are now direct — both `pcall` loops gone.
+  `rotate_pad` snapshots the old requester point's `trash_not_requested` and writes it to
+  the new pad's point (see U13).
+- R10: dropped the `order_deconstruction` loop from `refuse_pad` — `spill_item_stack`'s
+  `force` argument already marks the items (api.py doc, quoted by the review).
+- ftest `--milestone M2` run 1 (the only run needed): `RESULT: M2 PASSED`
+  (pass=92 fail=0 pending=11; every `[M2]` line PASS, no error/warning lines in
+  factorio-current.log). Rotation stays a D4 manual path — desktop check per the
+  reviewer's U9 note, now extended: "Set requests" ON with a live combinator, plus a
+  named-group section and the trash flag, then R / Shift+R.
 
 ### M2 (2026-12-02, attempt 1)
 - `scripts/constants.lua` (new): names and numbers from SPEC "Fixed names"/"Numbers" — placer/pad
@@ -209,6 +242,21 @@ Started: 2026-12-02
     invalidates them on load if gone). v1 (1.1) did the same, and the API page confirms storage
     takes "plain data and LuaObjects". If the reviewer prefers unit numbers + a rebind pass on
     load, say so before M3 builds on it.
+13. U13 (M2 review) — the R9 `trash_not_requested` carry-over is implemented as asked, but
+    headless I could not make the flag stick at all: on a freshly created pad (logistics
+    researched, a manual request set) writing `point.trash_not_requested = true` read back
+    `false` immediately — even without rotating. Possibly the engine only honours it while
+    the point is live in a robot network. The rotation code copies whatever value the old
+    point reports; if the engine itself drops the flag, that is not the copy's fault.
+    Desktop check (add to the reviewer's R6/R7 list): tick "trash items not requested" on a
+    working pad, press R, confirm it stays ticked.
+14. U14 (M2 review) — probe surprise: 2.x group sections DO carry scriptable filters
+    (`add_section("logistics")` then `set_slot` stored the filter), contradicting the
+    inherited v1 comment "group sections carry no scriptable filters" that still gates
+    `read_sections`. Left unchanged (out of review scope; semantics of a filter on a group
+    section are unclear — the GUI treats the group itself as the filter). If the desktop
+    check shows a group section with real requests losing them on rotation, fix in M3 or
+    drop the `group == ""` condition.
 
 ## Resolved
 - (M1) U1: placeholders are gone — `data.lua` was rewritten with the real M1 prototypes, which is

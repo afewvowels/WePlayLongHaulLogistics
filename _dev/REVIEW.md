@@ -108,20 +108,30 @@ Answers to the UNSURE items:
   for at that moment stays as a permanent manual request. `rotate_pad` then also turns `set_requests` back on, so the pad
   ends up with two copies of those requests. Fix: in `read_sections`, skip any section where `not section.is_manual`. In
   `write_sections`, remove only the manual sections (check `is_manual` before `remove_section`, which returns false for the
-  other kind). The restored `set_requests` brings the circuit section back by itself.
+  other kind). The restored `set_requests` brings the circuit section back by itself. — DONE (M2)
+  (read_sections skips `not section.is_manual`; write_sections checks `is_manual` before
+  `remove_section`; throwaway probe confirmed the engine-side facts: a set_requests buffer
+  chest lists a `type = circuit_controlled`, `is_manual = false` section in point.sections,
+  and `remove_section` returns false for it)
 - R7: scripts/pads.lua `pads.on_rotate`. The SPEC says to rotate only when the cursor is empty. Checking
   `cursor_stack.valid_for_read` misses two cases where the cursor is not empty: a ghost in the cursor (pipetting a pad you
   have no item for) and a blueprint from the library (`cursor_record`). In both cases R rotates what's in the cursor and the
   pad underneath at the same time. Fix: replace the `cursor_stack` check with `if not player.is_cursor_empty() then return end`.
-  That method counts library items and ghosts as well.
+  That method counts library items and ghosts as well. — DONE (M2) (on_rotate now begins
+  its cursor step with `if not player.is_cursor_empty() then return end`)
 - R8 (nit, optional): scripts/pads.lua `pads.on_built`. Only placers are checked against the max-pads limit. A pad prototype
   built directly by a player or robot gets registered with no limit check, so a blueprint taken from existing pads can go
   past the limit until M9 stores pads as placers. Either apply the same check (and refund) in the `is_pad` branch for the
-  limited events, or note it so that M9 covers it.
+  limited events, or note it so that M9 covers it. — DONE (M2) (`pad_limit_hit` runs in both branches of `on_built`;
+  `refuse_pad` accepts a placed pad too and spills its just-built inventory first, because a probe confirmed
+  `destroy()` eats chest contents)
 - R9 (nit, optional): scripts/pads.lua `read_behavior` and the `pcall` write loop in `rotate_pad`. All six keys in
   `BEHAVIOR_KEYS` exist on `LuaLogisticContainerControlBehavior` in 2.1.25, so the `pcall`s only hide typos. Read and write
   the keys directly. While you're there, also carry over the inherited `input_networks` / `output_networks` (nil when the
   entity can't choose them) and the requester point's `trash_not_requested`, so the rotated pad keeps all of its circuit
-  and logistic settings.
+  and logistic settings. — DONE (M2) (BEHAVIOR_KEYS now includes input_networks/output_networks,
+  snapshotted as plain `{red,green}` copies and written back directly; all `pcall`s in
+  `read_behavior`/the write loop removed; `rotate_pad` snapshots the old point's
+  `trash_not_requested` and restores it on the new pad)
 - R10 (nit, optional): scripts/pads.lua `refuse_pad`. When you pass `force` to `spill_item_stack`, it already marks the items
-  for deconstruction by that force, so the `order_deconstruction` loop does nothing. Remove it.
+  for deconstruction by that force, so the `order_deconstruction` loop does nothing. Remove it. — DONE (M2) (loop deleted)

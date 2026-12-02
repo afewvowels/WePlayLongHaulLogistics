@@ -133,22 +133,32 @@ local function count_for_force(force)
   return n
 end
 
--- Over the max-pads limit: remove the placer and give the item back (into the player,
--- or spilled on the ground marked for deconstruction), with a flying text.
-local function refuse_pad(placer, event, limit)
-  local surface, position, force = placer.surface, placer.position, placer.force
-  local item = { name = C.PAD_ITEM, count = 1, quality = placer.quality.name }
-  placer.destroy()
+-- Over the max-pads limit: remove the placer (or directly built pad) and give the item
+-- back (into the player, or spilled on the ground marked for deconstruction), with a
+-- flying text. spill_item_stack marks the items itself when given a force (api.py).
+local function refuse_pad(entity, event, limit)
+  local surface, position, force = entity.surface, entity.position, entity.force
+  local item = { name = C.PAD_ITEM, count = 1, quality = entity.quality.name }
+  -- destroy() eats container contents (confirmed by probe), and a pad built straight from
+  -- a blueprint can come with contents: put them on the ground first.
+  if pads.is_pad(entity) then
+    local inv = entity.get_inventory(defines.inventory.chest)
+    if inv then
+      for i = #inv, 1, -1 do
+        if inv[i].valid_for_read then
+          surface.spill_item_stack({ position = position, stack = inv[i], enable_looted = true, force = force })
+        end
+      end
+    end
+  end
+  entity.destroy()
   local player = event.player_index and game.get_player(event.player_index)
   local message = { "wp-long-haul.pad-limit", limit }
   if player and player.insert(item) > 0 then
     player.create_local_flying_text({ text = message, position = position })
     return
   end
-  local spilled = surface.spill_item_stack({ position = position, stack = item, enable_looted = true, force = force })
-  for _, e in pairs(spilled) do
-    if e.valid then e.order_deconstruction(force) end
-  end
+  surface.spill_item_stack({ position = position, stack = item, enable_looted = true, force = force })
   rendering.draw_text({
     text = message, surface = surface, target = position, color = C.COLOR.refused,
     scale = 1.2, alignment = "center", time_to_live = 300, forces = { force },
@@ -163,18 +173,30 @@ local LIMITED_BUILDS = {
   [defines.events.on_space_platform_built_entity] = true,
 }
 
+-- true + the limit when this entity is one pad over the max-pads setting.
+local function pad_limit_hit(entity, event)
+  if not LIMITED_BUILDS[event.name] then return false end
+  local limit = settings.global[C.SETTING_MAX_PADS].value
+  return limit > 0 and count_for_force(entity.force) >= limit, limit
+end
+
 function pads.on_built(event)
   local entity = event.entity
   if not (entity and entity.valid) then return end
+  local over, limit = pad_limit_hit(entity, event)
   if entity.name == C.PLACER then
-    local limit = settings.global[C.SETTING_MAX_PADS].value
-    if limit > 0 and LIMITED_BUILDS[event.name] and count_for_force(entity.force) >= limit then
+    if over then
       refuse_pad(entity, event, limit)
       return
     end
     swap_placer(entity, event.player_index)
   elseif pads.is_pad(entity) and not pads.get_data(entity) then
-    -- A pad prototype built directly (editor, script) registers too.
+    -- A pad prototype built directly (editor, script) registers too. It bypasses the
+    -- placer, so the limit applies to it here as well (R8).
+    if over then
+      refuse_pad(entity, event, limit)
+      return
+    end
     pads.register_pad(entity)
   end
 end
@@ -243,18 +265,25 @@ local function next_dir(dir, reverse)
 end
 
 -- Snapshot a pad's logistic sections, then write them to another pad (rotating).
+-- Only manual sections: point.sections also lists the circuit-controlled section a
+-- buffer chest holds while "Set requests" is on (verified by probe: type
+-- `circuit_controlled`, is_manual false). Copying it through add_section would leave
+-- the circuit's momentary values behind as a permanent manual request; restoring
+-- set_requests below brings the engine's own section back on its own.
 local function read_sections(entity)
   local point = entity.get_requester_point()
   local snapshot = {}
   if not point then return snapshot end
   for _, section in pairs(point.sections) do
-    local entry = { group = section.group, active = section.active, multiplier = section.multiplier, filters = {} }
-    if section.group == "" then -- group sections carry no scriptable filters
-      for index, filter in pairs(section.filters) do
-        if filter.value then entry.filters[index] = filter end
+    if section.is_manual then
+      local entry = { group = section.group, active = section.active, multiplier = section.multiplier, filters = {} }
+      if section.group == "" then -- group sections carry no scriptable filters
+        for index, filter in pairs(section.filters) do
+          if filter.value then entry.filters[index] = filter end
+        end
       end
+      snapshot[#snapshot + 1] = entry
     end
-    snapshot[#snapshot + 1] = entry
   end
   return snapshot
 end
@@ -262,7 +291,11 @@ end
 local function write_sections(entity, snapshot)
   local point = entity.get_requester_point()
   if not point then return end
-  for i = point.sections_count, 1, -1 do point.remove_section(i) end
+  -- remove_section returns false for non-manual sections (verified by probe): skip those.
+  for i = point.sections_count, 1, -1 do
+    local section = point.get_section(i)
+    if section and section.is_manual then point.remove_section(i) end
+  end
   for _, entry in pairs(snapshot) do
     local copy = point.add_section(entry.group ~= "" and entry.group or nil)
     if copy then
@@ -274,9 +307,14 @@ local function write_sections(entity, snapshot)
 end
 
 -- 2.x names on a logistic container's control behavior (v1 carried the 1.1 keys).
+-- All of these exist on LuaLogisticContainerControlBehavior / its LuaControlBehavior
+-- parent in 2.1.25 (api.py), so no pcall guards.
 local BEHAVIOR_KEYS = {
   "circuit_condition_enabled", "circuit_condition", "set_requests",
   "read_contents", "read_empty_slots", "empty_slots_signal",
+  -- Circuit network selection (2.x LuaControlBehavior). A behaviour that cannot
+  -- choose them reads nil, which the snapshot simply leaves out.
+  "input_networks", "output_networks",
 }
 
 local function read_behavior(entity)
@@ -284,8 +322,14 @@ local function read_behavior(entity)
   local cb = entity.get_control_behavior()
   if not cb then return behavior end
   for _, key in pairs(BEHAVIOR_KEYS) do
-    local ok, value = pcall(function() return cb[key] end)
-    if ok and value ~= nil then behavior[key] = value end
+    local value = cb[key]
+    if value ~= nil then
+      if key == "input_networks" or key == "output_networks" then
+        -- plain copy; a live view would die with the old entity (fields default true)
+        value = { red = value.red ~= false, green = value.green ~= false }
+      end
+      behavior[key] = value
+    end
   end
   return behavior
 end
@@ -306,6 +350,9 @@ local function rotate_pad(data, reverse)
   end
 
   local sections = read_sections(old)
+  local trash -- requester point's "trash not requested" flag (R9)
+  local old_point = old.get_requester_point()
+  if old_point then trash = old_point.trash_not_requested end
 
   -- Player-made wires and circuit settings, to put back on the new pad.
   local wires = {}
@@ -333,6 +380,8 @@ local function rotate_pad(data, reverse)
     create_build_effect_smoke = false,
   })
   write_sections(pad, sections)
+  local new_point = pad.get_requester_point()
+  if new_point and trash ~= nil then new_point.trash_not_requested = trash end
 
   local new_inv = pad.get_inventory(defines.inventory.chest)
   for i = 1, #temp do new_inv[i].transfer_stack(temp[i]) end
@@ -348,7 +397,7 @@ local function rotate_pad(data, reverse)
   end
   if next(behavior) then
     local new_cb = pad.get_or_create_control_behavior()
-    for key, value in pairs(behavior) do pcall(function() new_cb[key] = value end) end
+    for key, value in pairs(behavior) do new_cb[key] = value end
   end
 
   for _, player_index in pairs(viewers) do
@@ -360,8 +409,9 @@ end
 function pads.on_rotate(event, reverse)
   local player = game.get_player(event.player_index)
   if not player then return end
-  local cursor = player.cursor_stack
-  if cursor and cursor.valid_for_read then return end -- holding something: let the game rotate it
+  -- is_cursor_empty also counts ghosts and library blueprints, unlike cursor_stack:
+  -- if the cursor holds anything, the game's own rotate applies to it, not to the pad.
+  if not player.is_cursor_empty() then return end
 
   local selected = player.selected
   local data = pads.get_data(selected)

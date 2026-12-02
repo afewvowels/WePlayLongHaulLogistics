@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-02 14:26
+**Updated:** 2026-12-02 14:39
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -11,7 +11,7 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 |---|---|---|---|---|---|
 | M0 skeleton that loads (issue #1 · `info.js | done | 1 | 1 | 0 | RESULT: M0 PASSED |
 | M1 prototypes (issue #2 · `data.lua, protot | done | 1 | 1 | 0 | RESULT: M1 PASSED |
-| M2 building, removing, rotating (issue #3 · | review | 1 | 1 | 0 | RESULT: M2 PASSED |
+| M2 building, removing, rotating (issue #3 · | fix_review | 1 | 1 | 0 | RESULT: M2 PASSED |
 | M3 drone slots and research tiers (issue #4 | implement | 0 | 0 | 0 |  |
 | M4 flights (issue #5 · `scripts/flights.lua | implement | 0 | 0 | 0 |  |
 | M5 dispatcher (issue #6 · `scripts/dispatch | implement | 0 | 0 | 0 |  |
@@ -21,6 +21,9 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M9 blueprints, settings paste, polish (issu | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-02 14:39  M2: junior exited 0; orchestrator ftest -> RESULT: M2 PASSED
+- 2026-12-02 14:29  M2: junior attempt 1/5 (fixing review items)
+- 2026-12-02 14:29  M2: VERDICT CHANGES
 - 2026-12-02 14:26  M2: review round 1 by claude
 - 2026-12-02 14:26  M2: junior exited 0; orchestrator ftest -> RESULT: M2 PASSED
 - 2026-12-02 14:15  M2: junior attempt 1/5
