@@ -36,6 +36,8 @@ local function is_hub(data)
   local at = data.last_supply_tick
   return at ~= nil and game.tick - at < C.HUB_MEMORY
 end
+-- M7a: the panel's role_label uses this same hub predicate.
+rebalancing.is_hub = is_hub
 
 -- Free drone slots at a hub right now — flights.lua's bounce rule: capacity minus
 -- docked minus drones already counted inbound (queued OR airborne, R24).

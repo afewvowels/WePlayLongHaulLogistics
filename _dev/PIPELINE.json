@@ -186,10 +186,10 @@
     "M7a": {
       "title": "the panel and what it shows (issue #16 \u00b7 part of #8 \u00b7 tests: junior \u00b7 `scripts/gui.lua`)",
       "phase": "implement",
-      "attempts": 0,
+      "attempts": 1,
       "review_rounds": 0,
       "escalations": 0,
-      "last_ftest": "",
+      "last_ftest": "RESULT: M7a PASSED",
       "base_commit": "82ab7f3666d3852d7b1d30d5dfe787862e1287ff",
       "lane_notes": [],
       "verdict_misses": 0,
@@ -216,6 +216,9 @@
     }
   },
   "events": [
+    "2026-12-02 22:31  M7a: junior exited 0; orchestrator ftest -> RESULT: M7a PASSED",
+    "2026-12-02 22:26  M7a: junior attempt 1/5",
+    "2026-12-02 22:26  M7a: test approved - the implementer starts",
     "2026-12-02 22:25  M7a: the test review's 'Later' ideas were saved to REVIEW.md",
     "2026-12-02 22:25  M7a: claude reviews the new test",
     "2026-12-02 22:25  M7a: test validation passed",
@@ -292,9 +295,6 @@
     "2026-12-02 20:16  run started (M0 to M5c)",
     "2026-12-02 20:13  finished the requested range (M0 to M5b)",
     "2026-12-02 20:12  M5b: VERDICT APPROVED",
-    "2026-12-02 20:11  M5b: codex first pass recommends APPROVED",
-    "2026-12-02 20:10  M5b: review round 2 by codex then claude",
-    "2026-12-02 20:10  M5b: junior exited 0; orchestrator ftest -> RESULT: M5b PASSED",
-    "2026-12-02 20:01  M5b: junior attempt 1/5 (fixing review items)"
+    "2026-12-02 20:11  M5b: codex first pass recommends APPROVED"
   ]
 }

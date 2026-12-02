@@ -8,6 +8,7 @@ local docking = require("scripts.docking")
 local flights = require("scripts.flights")
 local dispatcher = require("scripts.dispatcher")
 local rebalancing = require("scripts.rebalancing")
+local gui = require("scripts.gui")
 local mod_remote = require("scripts.remote")
 
 -- Create the storage tables from SPEC "Storage" if they are missing. Idempotent so
@@ -86,6 +87,7 @@ end)
 script.on_nth_tick(C.BOOKKEEPING_INTERVAL, function(event)
   docking.update(event)
   flights.on_bookkeeping(event)
+  gui.update() -- M7a: refresh every open pad panel on the same 30-tick pass
 end)
 
 -- M5c (issue #15): the dispatch pass runs by itself every DISPATCH_INTERVAL ticks.
@@ -98,6 +100,12 @@ script.on_nth_tick(C.DISPATCH_INTERVAL, dispatcher.dispatch)
 -- (300, a different interval from the 30/60 ones above, so nothing is overwritten —
 -- rule 7). Same function as the remote rebalance(), which runs one pass right now.
 script.on_nth_tick(C.REBALANCE_INTERVAL, rebalancing.rebalance)
+
+-- The pad panel (M7a, issue #16): opening a registered pad docks its chest drones and
+-- builds the relative frame; closing destroys it. First (and only) registrations for
+-- these two GUI events (rule 7). M7b's click/text/switch handlers will join here.
+script.on_event(defines.events.on_gui_opened, gui.on_opened)
+script.on_event(defines.events.on_gui_closed, gui.on_closed)
 
 -- Any research event resets the per-force tier cache (SPEC M3).
 script.on_event({

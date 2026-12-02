@@ -69,6 +69,7 @@ C.TIERS = {
   [1] = { slots = 3, payload = 250 * 1000 }, -- Cargo capacity 1: 30 drones, 250 kg
   [2] = { slots = 4, payload = 500 * 1000 }, -- Cargo capacity 2: 40 drones, 500 kg
 }
+C.MAX_SLOTS = C.TIERS[2].slots -- 4: every panel builds all slot buttons, tier hides the rest (M7)
 C.RESERVE_DRONES = 2 -- drones a non-hub pad keeps for return trips (M6)
 C.HUB_MEMORY = 5 * 60 * 60 -- a pad counts as a hub for 5 min after it supplied another pad
 

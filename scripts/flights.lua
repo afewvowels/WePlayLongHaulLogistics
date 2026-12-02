@@ -49,6 +49,8 @@ end
 local function is_powered(data)
   return not (data.power and data.power.valid) or data.power.energy >= C.MIN_LAUNCH_ENERGY
 end
+-- M7a: the panel's power_label reads the same predicate the launch gate uses.
+flights.is_powered = is_powered
 
 -- Free drone slots at a pad. After on_research_reversed data.drones can exceed the
 -- capacity, and inbound flights also take room: room can be negative (M3 review note).

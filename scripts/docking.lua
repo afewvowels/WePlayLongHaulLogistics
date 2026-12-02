@@ -69,6 +69,12 @@ local function dock_drones(data, force)
   data.drones = data.drones + inv.remove({ name = C.DRONE, count = room })
 end
 
+-- M7a (SPEC): opening a pad's panel docks the chest's waiting drones the same tick,
+-- instead of waiting for the next 30-tick bookkeeping pass. Same rule, run right now.
+function docking.dock_now(data)
+  if data.entity and data.entity.valid then dock_drones(data, data.entity.force) end
+end
+
 -- Stripping drone requests --------------------------------------------------------------
 
 -- true if any drone request was taken away (drives the flying text).
