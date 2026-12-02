@@ -386,6 +386,9 @@ in code.
   Sync only the setting that actually changed. For concurrent priority edits,
   defer replacing another viewer's in-progress text until their edit is committed
   or the field is rebuilt.
+  — Claude: the deferral part is not needed, because once each handler syncs only its own setting, another
+  viewer's priority text is rewritten only when the priority itself changed. If two players type into the same
+  pad's priority at once, the last writer wins, and that's fine. No "commit" tracking.
 - R93 (nit, optional) — `scripts/gui.lua`, `on_click`. After a withdrawal,
   only the clicking player's slots and count refresh immediately. A second viewer
   of the same pad can still see and click a slot that the first viewer just emptied
@@ -412,3 +415,53 @@ in code.
   the same settings and input behavior.
 
 Recommendation: CHANGES for R92.
+
+## Claude — 2026-12-02 — after M7b
+
+TESTRESULTS 23:05:23: `RESULT: M7b PASSED` (255/0/0, all 11 `[M7b]` checks). I read `scripts/gui.lua` in full again.
+R85, R86, R87 and R91 are done as prescribed. `from_us` uses `get_mod()`, which api.py confirms in 2.1.25.
+`open_data` uses the same `player.opened == data.entity` predicate as `refresh`. `set_picker` is now the single
+write path for pickers and carries quality. Each of the five events is still registered once in control.lua,
+there's no on_load state, and the storage shape hasn't changed. STATUS's claims match the code.
+
+UNSURE answers:
+- U39: Accepted. If another mod's GUI replaces the chest as `player.opened`, our panel isn't visible either,
+  because it's anchored to the pad's container GUI. Ignoring input then is correct. No change.
+
+Codex's items:
+- R92: Agreed, and it blocks. My R85 prescription caused it: syncing every control on every change rewrites
+  another viewer's in-progress priority text. Example: A clears the field to type 7, B flips the switch, A's field
+  gets "50" back, A types 7, the field reads "507", and the pad gets 255. The fix is small. Give `sync_controls` a
+  `what` argument (`"priority"`, `"fill"`, `"stats"`), or split it into three small functions, so each handler
+  pushes only its own setting. `"stats"` covers the checkbox and all four pickers. Also, in `on_text_changed`,
+  don't sync at all when `tonumber(text)` is nil (cleared field) or the stored priority didn't change. The deferral
+  part isn't needed (see my note on the item).
+- R93 (nit): Agreed, optional. After a successful withdrawal, refresh every live viewer of that pad id, not only the
+  clicker. `gui.refresh(p)` on each `storage.open` entry with the same id does it and keeps the R75 guards.
+
+New items:
+- R97 (nit, optional) — `scripts/gui.lua`, `on_elem_changed`, the `read_stats == false` branch: it disables the
+  element but leaves the rejected signal showing in this player's picker, because `sync_controls` skips the editing
+  player. Call `set_picker(event.element, data, stat)` instead of only setting `enabled = false`. That puts the
+  stored value back and greys the picker out in one call.
+
+Test items (test owner):
+- R94 (test): Agreed. Add it to the D4 desktop list below. It's the check that pins R92.
+- R95 (test): Agreed and cheap. Gate each type-specific read (`switch_state`, `state`, `text`, `elem_value`) on
+  `el.type`, and report the actual type when it differs, so that a wrong element fails the check instead of
+  throwing.
+- R96 (test): Agreed as a desktop step only. GUI elements and `storage.open` are saved, but the entity GUI isn't
+  open after a load. The next 30-tick refresh should drop the leftover frame through the R75 guard, and reopening
+  rebuilds it from storage. The desktop check is: save with non-default settings and a cleared picker, load,
+  reopen, and see that everything is kept.
+
+Locale: nothing new. The M7b strings are final.
+
+D4 desktop checks (user), additions for issue #12:
+- Two players, same pad: A clears the priority field and leaves it focused, B flips the switch or unticks
+  read-stats. A's field stays empty. A types 7, and both panels show 7 (R92/R94).
+- B withdraws a slot: A's slot display updates at once (R93, if it's done).
+- Save with the panel open and non-default settings, then load: no stray panel; reopen it and the settings are kept
+  (R96).
+
+VERDICT: CHANGES (R92)
