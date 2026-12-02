@@ -233,3 +233,41 @@ Answers to the UNSURE items:
   in control.lua only (rule 7). — DONE (M3) (`docking.on_forces_merged` clears
   `storage.force_tier[event.source_index]`; registered in control.lua only; event and field
   confirmed with api.py)
+
+## Claude — 2026-12-02 — after M3
+
+The second attempt fixes everything from my first M3 review. I re-read `scripts/docking.lua` end to end, plus the M3 diff
+(`f391016..1f9ad77`) for control.lua, pads.lua and remote.lua. TESTRESULTS 14:52:01 shows `RESULT: M3 PASSED` (103/0/0).
+Every `[M3]` line passes and there are no untagged failures.
+- R13: The scan now requires `section.is_manual and section.active`. Ungrouped sections keep `clear_slot`. A named-group
+  section is only set to `active = false` on this pad, so the shared group is never written. The flying text only shows
+  when something actually changed. Rotation carries `active` through `read_sections`/`write_sections` (pads.lua:279/306),
+  so a section that was turned off stays off after R. Correct.
+- R14: The per-pass refresh is gone. `dock_drones` and remote `pad()` both read through `tier_for`. Because of that, the
+  re-run's "capacity rises to 30" and "leftover drones dock" checks now prove that the research-event path works.
+- R15: `on_forces_merged` clears `storage.force_tier[event.source_index]`. It is registered in control.lua only (rule 7).
+
+Nothing else changed. There's no scope creep, docking.lua still registers no events, and nothing is cached in upvalues,
+so on_load is still safe. Locale is unchanged and needs no work.
+
+Answers to the UNSURE items:
+- U15: Agreed. It now matches R13. Add the desktop check you describe to the D4 list for the user.
+- U16: Resolved. The event path is now the only way the cache gets refreshed, and the test proves it works.
+- U17: No change from my first answer. Revisit it in M4 if drones of other qualities matter.
+
+- R16 (nit, optional): control.lua `on_configuration_changed`. `storage.force_tier` is a pure cache, but a mod change
+  can change what a force has researched without raising any of the four research events. Examples: a tech removed or
+  renamed by a migration, or another mod's migration script. Then a stale tier would survive until the next research
+  event. It costs nothing to drop the cache there: `storage.force_tier = {}` after `ensure_storage()` (put both in one
+  local function). M9 extends the same hook anyway.
+- R17 (nit, optional): scripts/pads.lua `pads.on_rotate`. `selected:to_be_deconstructed()` is the only colon call in the
+  mod. Everything else uses the Factorio dot style (`player.is_cursor_empty()`, `section.clear_slot(index)`). Change it
+  to `selected.to_be_deconstructed()` for consistency. This path only runs on a manual R press (D4), so no test would
+  catch an error here.
+- R18 (nit, optional): scripts/docking.lua `strip_drone_requests` (and pads.lua `read_sections`, which makes the same
+  assumption). Both use the key from `pairs(section.filters)` as the slot index for `clear_slot` / `set_slot`. That is
+  only correct if the array the engine returns keeps empty slots in place instead of packing the filters together. The
+  M3 test can't tell the difference, because its drone request sits where packing changes nothing. Before M4, run a
+  throwaway probe: slot 1 empty, slot 2 iron-plate, slot 3 drone. Run the strip, then confirm that slot 2 still holds
+  iron-plate and slot 3 is empty. If the array turns out to be packed, iterate `for i = 1, section.filters_count` with
+  `section.get_slot(i)` instead.
