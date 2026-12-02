@@ -226,3 +226,6 @@ tick over while it's open. Die or enter spectator mode with a pad open, then ope
 pad panel. In multiplayer, rotate a pad while a second player has it open: it should reopen only for that player.
 
 VERDICT: APPROVED
+
+## Test ideas for later — M7b (from the test review, not blocking; for the test owner)
+- Check that the M7b controls sit below `drone_slots`, as SPEC says ("Added to the M7a frame, below the slots"). Right now `find_el` would accept them anywhere in the frame.

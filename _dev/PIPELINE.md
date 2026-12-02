@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-02 22:40
+**Updated:** 2026-12-02 22:49
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -24,6 +24,18 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M9 blueprints, settings paste, polish (issu | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-02 22:49  M7b: the test review's 'Later' ideas were saved to REVIEW.md
+- 2026-12-02 22:49  M7b: claude reviews the new test
+- 2026-12-02 22:49  M7b: test validation passed
+- 2026-12-02 22:47  M7b: test-writer (codex) attempt 2
+- 2026-12-02 22:47  M7b: test-writer used 1 tries - escalating to codex
+- 2026-12-02 22:47  M7b: test review: CHANGES
+- 2026-12-02 22:47  M7b: claude reviews the new test (final say)
+- 2026-12-02 22:47  M7b: codex first pass recommends CHANGES
+- 2026-12-02 22:46  M7b: codex reviews the new test (first pass)
+- 2026-12-02 22:46  M7b: test validation passed
+- 2026-12-02 22:40  M7b: test-writer (junior) attempt 1
+- 2026-12-02 22:40  M7b: the test has no [M7b] checks yet - the test-writer goes first
 - 2026-12-02 22:40  M7a: _dev compacted for the next milestone: REVIEW + STATUS 34 KB -> 22 KB (history in _dev/archive/)
 - 2026-12-02 22:40  M7a: VERDICT APPROVED
 - 2026-12-02 22:39  M7a: codex first pass recommends APPROVED
@@ -92,15 +104,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 20:53  M5c: test-writer used 3 tries - escalating to codex
 - 2026-12-02 20:53  M5c: test review: CHANGES
 - 2026-12-02 20:52  M5c: claude reviews the new test (final say)
-- 2026-12-02 20:52  M5c: codex first pass recommends CHANGES
-- 2026-12-02 20:52  M5c: codex reviews the new test (first pass)
-- 2026-12-02 20:52  M5c: test validation passed
-- 2026-12-02 20:41  M5c: test-writer (junior) attempt 3
-- 2026-12-02 20:41  M5c: test review: CHANGES
-- 2026-12-02 20:40  M5c: claude reviews the new test (final say)
-- 2026-12-02 20:40  M5c: codex first pass recommends CHANGES
-- 2026-12-02 20:40  M5c: codex reviews the new test (first pass)
-- 2026-12-02 20:40  M5c: test validation passed
-- 2026-12-02 20:30  M5c: test-writer (junior) attempt 2
-- 2026-12-02 20:30  M5c: test review: CHANGES
-- 2026-12-02 20:29  M5c: claude reviews the new test (final say)
