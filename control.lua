@@ -5,6 +5,7 @@
 local C = require("scripts.constants")
 local pads = require("scripts.pads")
 local docking = require("scripts.docking")
+local flights = require("scripts.flights")
 local mod_remote = require("scripts.remote")
 
 -- Create the storage tables from SPEC "Storage" if they are missing. Idempotent so
@@ -22,7 +23,17 @@ end
 
 script.on_init(ensure_storage)
 
-script.on_configuration_changed(ensure_storage)
+-- R16: a mod change can alter what a force has researched without raising any research
+-- event (migration, renamed tech), so on_configuration_changed drops the pure tier
+-- cache; the next read through docking.tier_for recomputes it.
+script.on_configuration_changed(function()
+  ensure_storage()
+  storage.force_tier = {}
+end)
+
+-- Launches and flights (M4): one launch pass per tick (each pad launches at most once
+-- per 60 ticks), Flight.step for every drone in the air, and the flying sound loop.
+script.on_event(defines.events.on_tick, flights.on_tick)
 
 -- Building and removing pads (M2) ---------------------------------------------------
 -- All five build events swap the placer for a pad / register directly built pads.
@@ -54,10 +65,15 @@ script.on_event(defines.events.on_object_destroyed, pads.on_object_destroyed)
 script.on_event("wp-long-haul-rotate", function(event) pads.on_rotate(event, false) end)
 script.on_event("wp-long-haul-reverse-rotate", function(event) pads.on_rotate(event, true) end)
 
--- Drone slots, tiers and request stripping (M3) ----------------------------------------
+-- Drone slots, tiers and request stripping (M3) + launch power-spike drop-off (M4).
 -- Every 30 ticks: dock inventory drones into the pad's slots up to the force's
--- research tier capacity, and strip drone filters from manual logistic sections.
-script.on_nth_tick(C.BOOKKEEPING_INTERVAL, docking.update)
+-- research tier capacity, strip drone filters from manual logistic sections, and
+-- bring a finished launch's power usage back to 500 kW. One registration per event
+-- id (rule 7): this handler calls both modules.
+script.on_nth_tick(C.BOOKKEEPING_INTERVAL, function(event)
+  docking.update(event)
+  flights.on_bookkeeping(event)
+end)
 
 -- Any research event resets the per-force tier cache (SPEC M3).
 script.on_event({

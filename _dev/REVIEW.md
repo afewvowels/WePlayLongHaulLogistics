@@ -259,15 +259,19 @@ Answers to the UNSURE items:
   can change what a force has researched without raising any of the four research events. Examples: a tech removed or
   renamed by a migration, or another mod's migration script. Then a stale tier would survive until the next research
   event. It costs nothing to drop the cache there: `storage.force_tier = {}` after `ensure_storage()` (put both in one
-  local function). M9 extends the same hook anyway.
+  local function). M9 extends the same hook anyway. — DONE (M4) (control.lua
+  `on_configuration_changed` is now one function: `ensure_storage()` + `storage.force_tier = {}`)
 - R17 (nit, optional): scripts/pads.lua `pads.on_rotate`. `selected:to_be_deconstructed()` is the only colon call in the
   mod. Everything else uses the Factorio dot style (`player.is_cursor_empty()`, `section.clear_slot(index)`). Change it
   to `selected.to_be_deconstructed()` for consistency. This path only runs on a manual R press (D4), so no test would
-  catch an error here.
+  catch an error here. — DONE (M4) (`pads.on_rotate` now uses the dot style)
 - R18 (nit, optional): scripts/docking.lua `strip_drone_requests` (and pads.lua `read_sections`, which makes the same
   assumption). Both use the key from `pairs(section.filters)` as the slot index for `clear_slot` / `set_slot`. That is
   only correct if the array the engine returns keeps empty slots in place instead of packing the filters together. The
   M3 test can't tell the difference, because its drone request sits where packing changes nothing. Before M4, run a
   throwaway probe: slot 1 empty, slot 2 iron-plate, slot 3 drone. Run the strip, then confirm that slot 2 still holds
   iron-plate and slot 3 is empty. If the array turns out to be packed, iterate `for i = 1, section.filters_count` with
-  `section.get_slot(i)` instead.
+  `section.get_slot(i)` instead. — DONE (M4) (throwaway probe ran before any M4 code:
+  `pairs(section.filters)` returned `1=empty, 2=iron-plate, 3=wp-long-haul-drone`, and after the docking pass
+  slot 2 still held iron-plate and slot 3 was gone — the array keeps empty slots in place, so the pairs-index
+  approach in strip_drone_requests/read_sections is correct; no code change, probe file deleted)

@@ -1,0 +1,422 @@
+-- WePlay: Long Haul Logistics Drones (v2) — M4 (issue #5).
+-- The launch queue and the Flight Library calls: send() queues a job
+-- {dest_id, cargo, kind} on the origin's runway (one launch per pad per
+-- LAUNCH_DELAY ticks; loaded launches wait for >= 1 MJ in the pad's power
+-- buffer, empty drones may launch unpowered; a launch draws 1 MW for its
+-- second). Each drone in the air is one flight table in storage.flights: the
+-- library's fields plus the mod's own — id, dest_id, cargo, kind, to. On
+-- landing the cargo goes into the destination's inventory (spill what doesn't
+-- fit) and the drone docks, or flies on empty to the nearest pad with room,
+-- or parks in the inventory, or is spilled. A destination removed mid-flight
+-- reroutes the drone; with no pad anywhere it spills cargo and drone where it
+-- is. Removed before takeoff: unload and re-dock.
+-- SPEC rule 7: this module never registers events; control.lua routes on_tick
+-- and the 30-tick bookkeeping here. All state lives in storage.
+
+local C = require("scripts.constants")
+local pads = require("scripts.pads")
+local docking = require("scripts.docking")
+local Flight = require("__WePlayFlightLib__/flight")
+
+local flights = {}
+local DRONE = C.DRONE
+
+-- v1 timings (Long Haul Logistics 1.1 parity)
+local RENDER_RANGE = 160   -- tiles: drones further than this from every player aren't redrawn
+local CULL_INTERVAL = 15   -- ticks between "is anyone close enough to see it?" checks per drone
+local DEST_CHECK = 10      -- ticks between checks that a drone's destination pad still exists
+local SOUND_INTERVAL = 28  -- ticks between flying sound loops (clip is ~0.46 s)
+local SOUND_RANGE = 48     -- tiles from a player to hear a drone
+local MAX_SOUNDS = 6       -- flying sounds per loop, so a swarm doesn't get deafening
+
+-- Traffic pattern: departures and arrivals both turn right, which puts them on
+-- opposite circles around every pad, so the two streams don't overlap.
+local TRAFFIC_TURN = "R"
+local DRONE_ANIM = "wp-long-haul-drone-" -- + "loaded"/"unloaded" (+ "-hull"/"-shadow" bank frames)
+
+-- Helpers -------------------------------------------------------------------------------
+
+local function item_key(name, quality)
+  return name .. "/" .. (quality or "normal")
+end
+
+local function distance_sq(a, b)
+  local dx, dy = a.x - b.x, a.y - b.y
+  return dx * dx + dy * dy
+end
+
+-- false: empty drones can leave unpowered pads, so they never get stuck (v1).
+local function is_powered(data)
+  return not (data.power and data.power.valid) or data.power.energy >= C.MIN_LAUNCH_ENERGY
+end
+
+-- Free drone slots at a pad. After on_research_reversed data.drones can exceed the
+-- capacity, and inbound flights also take room: room can be negative (M3 review note).
+local function free_room(data)
+  return docking.capacity_for(data.entity.force) - data.drones - data.inbound_drones
+end
+
+-- Settings are read fresh in every pass (nothing cached in upvalues: save/load safe
+-- and setting changes take effect for new flights at once; live map-dot updates for
+-- flights already in the air are M9's on_runtime_mod_setting_changed work).
+local function read_cfg()
+  local g = settings.global
+  return {
+    fancy = g[C.SETTING_FANCY_FLIGHTS].value,
+    banking = g[C.SETTING_BANKING].value,
+    traffic = g[C.SETTING_TRAFFIC_PATTERN].value,
+    map_dots = g[C.SETTING_SHOW_MAP_DRONES].value,
+  }
+end
+
+-- Rendered bank frames, if the starter sheets are in the mod (prototypes/graphics.lua
+-- counts them into mod-data "wp-long-haul"): 5 -> split_banks mode, 1 -> squeeze trick.
+-- mod-data is static per game load, so this memoisation needs no invalidation, and it
+-- only computes on first use (module load never touches prototypes).
+local banks_cache
+local function bank_frames()
+  if banks_cache == nil then
+    local info = prototypes.mod_data[C.MOD_DATA]
+    banks_cache = (info and info.data.banks) or 1
+  end
+  return banks_cache
+end
+
+-- Creating and destroying flights ---------------------------------------------------------
+
+local function flight_options(surface, position, direction, cargo, kind)
+  local c = read_cfg()
+  local banks = bank_frames()
+  local name = DRONE_ANIM .. (cargo and "loaded" or "unloaded")
+  return {
+    surface = surface,
+    position = position,
+    direction = direction,
+    -- with bank frames: "wp-long-haul-drone-<v>-hull" / "-shadow" + "-<bank>" (split mode)
+    sprites = { body = banks > 1 and (name .. "-hull") or name, shadow = name .. "-shadow" },
+    map = { sprite = "item/" .. DRONE, tint = C.COLOR[kind] or C.COLOR.delivery, scale = 3, visible = c.map_dots },
+    banks = banks,
+    split_banks = banks > 1,
+    banking_off = not c.banking,
+  }
+end
+
+-- Track a new flight heading for `dest`. Counts it as inbound there. (Cargo is already
+-- counted: send/dispatcher counted it when the job was queued, launch_next takes the
+-- drone-count back before calling this.)
+local function register_flight(f, dest, cargo, kind)
+  f.id = storage.next_flight_id
+  storage.next_flight_id = storage.next_flight_id + 1
+  f.dest_id = dest.id
+  f.cargo = cargo
+  f.kind = kind
+  local to = dest.entity.position
+  f.to = { x = to.x, y = to.y }
+  dest.inbound_drones = dest.inbound_drones + 1
+  storage.flights[f.id] = f
+  return f
+end
+
+-- Take off from a pad's runway and fly to land on another pad.
+local function launch_flight(origin, dest, cargo, kind)
+  local c = read_cfg()
+  local pad = origin.entity
+  local f = Flight.new(flight_options(pad.surface, pad.position, origin.direction, cargo, kind))
+  Flight.fly_to_pad(f, dest.entity.position, Flight.dir_vector(dest.direction), {
+    from_pad = pad.position,
+    from_dir = Flight.dir_vector(origin.direction),
+    straight = not c.fancy,
+    first_turn = c.traffic and TRAFFIC_TURN or nil,
+    last_turn = c.traffic and TRAFFIC_TURN or nil,
+  })
+  return register_flight(f, dest, cargo, kind)
+end
+
+local function destroy_flight(f)
+  -- render objects parked by culling (f.held) have to be back on the table first
+  if f.held then
+    for key, r in pairs(f.held) do f[key] = r end
+    f.held = nil
+  end
+  Flight.destroy(f)
+end
+
+-- Drones far from every player are hidden and not redrawn: the library skips
+-- render objects that aren't on the flight table, so park them in f.held.
+local DRAWN_KEYS = { "r_body", "r_shadow", "r_glow" }
+
+local function set_drawn(f, drawn)
+  if (not f.hidden) == drawn then return end
+  if drawn then
+    for key, r in pairs(f.held or {}) do
+      f[key] = r
+      if r.valid then
+        r.visible = true
+        if f.split_banks and f.anim[key] then r.animation = f.anim[key] .. "-" .. f.bank_index end
+      end
+    end
+    f.held, f.hidden = nil, nil
+    f.frame = -1 -- refresh the heading frame on the next redraw
+  else
+    f.held = {}
+    for _, key in pairs(DRAWN_KEYS) do
+      local r = f[key]
+      if r then
+        f.held[key] = r
+        if r.valid then r.visible = false end
+        f[key] = nil
+      end
+    end
+    f.hidden = true
+  end
+end
+
+-- Launch queue -----------------------------------------------------------------------------
+
+local function queue_job(data, job)
+  table.insert(data.queue, job)
+  storage.launching[data.id] = true
+end
+
+-- Nearest pad on a surface with a free drone slot (room = capacity - docked - inbound).
+local function nearest_with_room(surface, position, except_id)
+  local best, best_dist
+  for _, data in pairs(storage.pads) do
+    if data.id ~= except_id and data.entity and data.entity.valid
+      and data.entity.surface == surface and free_room(data) > 0 then
+      local dist = distance_sq(position, data.entity.position)
+      if not best or dist < best_dist then best, best_dist = data, dist end
+    end
+  end
+  return best
+end
+
+local function spill(surface, position, stack)
+  surface.spill_item_stack({ position = position, stack = stack, enable_looted = true })
+end
+
+local function launch_next(data)
+  local job = table.remove(data.queue, 1)
+  if not job then return end
+  local dest = storage.pads[job.dest_id]
+  local pad = data.entity
+
+  if not (dest and dest.entity.valid) then
+    -- Destination vanished before takeoff: unload and re-dock.
+    data.drones = data.drones + 1
+    if job.cargo then
+      local inserted = pad.get_inventory(defines.inventory.chest).insert(job.cargo)
+      if inserted < job.cargo.count then
+        spill(pad.surface, pad.position,
+          { name = job.cargo.name, quality = job.cargo.quality, count = job.cargo.count - inserted })
+      end
+    end
+    return
+  end
+
+  -- launch_flight counts the drone inbound; it was pre-counted when queued.
+  dest.inbound_drones = dest.inbound_drones - 1
+  launch_flight(data, dest, job.cargo, job.kind)
+  pad.surface.play_sound({ path = C.SOUND_LAUNCH, position = pad.position })
+end
+
+-- One launch per pad per LAUNCH_DELAY ticks; loaded launches wait for power.
+local function process_launches(tick)
+  for id in pairs(storage.launching) do
+    local data = storage.pads[id]
+    if not (data and data.entity and data.entity.valid) then
+      storage.launching[id] = nil
+    elseif tick >= (data.next_launch_tick or 0) then
+      local job = data.queue[1]
+      local needs_power = job and job.cargo ~= nil
+      if not needs_power or is_powered(data) then
+        launch_next(data)
+        data.next_launch_tick = tick + C.LAUNCH_DELAY
+        -- Draw 1 MW for the second this launch takes (bookkeeping drops it back).
+        if data.power and data.power.valid then
+          data.power.power_usage = C.POWER_LAUNCH
+          data.spike_until = tick + C.LAUNCH_DELAY
+        end
+      end
+      if #data.queue == 0 then storage.launching[id] = nil end
+    end
+  end
+end
+
+-- Arrival, rerouting -------------------------------------------------------------------------
+
+-- Unload at the destination, then dock, or take off again empty if it's full.
+local function arrive(f, dest)
+  dest.inbound_drones = dest.inbound_drones - 1
+
+  if f.cargo then
+    local cargo = f.cargo
+    local key = item_key(cargo.name, cargo.quality)
+    dest.inbound[key] = math.max(0, (dest.inbound[key] or 0) - cargo.count)
+    local inserted = dest.entity.get_inventory(defines.inventory.chest).insert(cargo)
+    if inserted < cargo.count then
+      spill(f.surface, f.to, { name = cargo.name, quality = cargo.quality, count = cargo.count - inserted })
+    end
+  end
+
+  if dest.drones < docking.capacity_for(dest.entity.force) then
+    dest.drones = dest.drones + 1
+  else
+    local home = nearest_with_room(f.surface, f.to, dest.id)
+    if home then
+      -- Send it empty to the nearest pad with room (no power gate, no sound: v1).
+      launch_flight(dest, home, nil, "return")
+    else
+      -- Nowhere to go: park it in the pad's inventory (it docks once a slot frees
+      -- up), or drop it next to the pad if the inventory is full too.
+      local parked = dest.entity.get_inventory(defines.inventory.chest).insert({ name = DRONE, count = 1 })
+      if parked == 0 then spill(f.surface, f.to, { name = DRONE, count = 1 }) end
+    end
+  end
+end
+
+-- The destination vanished: turn (in the air) toward the nearest pad with room,
+-- cargo and all. Nothing anywhere? Drop everything where the drone is.
+local function reroute(f)
+  local pos = Flight.ground(f)
+  local fallback = nearest_with_room(f.surface, pos)
+  if not fallback then
+    if f.cargo then spill(f.surface, pos, f.cargo) end
+    spill(f.surface, pos, { name = DRONE, count = 1 })
+    destroy_flight(f)
+    storage.flights[f.id] = nil
+    return
+  end
+  if f.cargo then
+    local key = item_key(f.cargo.name, f.cargo.quality)
+    fallback.inbound[key] = (fallback.inbound[key] or 0) + f.cargo.count
+  end
+  fallback.inbound_drones = fallback.inbound_drones + 1
+  f.dest_id, f.kind = fallback.id, "reroute"
+  local to = fallback.entity.position
+  f.to = { x = to.x, y = to.y }
+  local c = read_cfg()
+  Flight.fly_to_pad(f, to, Flight.dir_vector(fallback.direction), {
+    straight = not c.fancy,
+    last_turn = c.traffic and TRAFFIC_TURN or nil,
+  })
+  if f.r_map and f.r_map.valid then f.r_map.color = C.COLOR.reroute end
+end
+
+-- Stepping all flights -----------------------------------------------------------------------
+
+local function update_flights(tick)
+  local c = read_cfg()
+  local banking_off = not c.banking
+
+  -- Where players are, per surface, for culling far-away drones.
+  local viewers = {}
+  for _, player in pairs(game.connected_players) do
+    local index = player.surface_index
+    viewers[index] = viewers[index] or {}
+    table.insert(viewers[index], player.position)
+  end
+  local range_sq = RENDER_RANGE * RENDER_RANGE
+  local check_dest = tick % DEST_CHECK == 0
+  local landed, rerouted = {}, {}
+
+  for id, f in pairs(storage.flights) do
+    if not f.surface.valid then
+      -- Its surface was deleted (Space Exploration and others do this); drop it.
+      destroy_flight(f)
+      storage.flights[id] = nil
+    else
+      f.banking_off = banking_off
+      if (tick + id) % CULL_INTERVAL == 0 then
+        local near = false
+        for _, pos in pairs(viewers[f.surface.index] or {}) do
+          local dx, dy = pos.x - f.pos.x, pos.y - f.pos.y
+          if dx * dx + dy * dy < range_sq then near = true break end
+        end
+        set_drawn(f, near)
+      end
+
+      local event = Flight.step(f)
+      if event == "landed" then
+        landed[#landed + 1] = f
+      elseif check_dest then
+        local dest = storage.pads[f.dest_id]
+        if not (dest and dest.entity.valid) then rerouted[#rerouted + 1] = f end
+      end
+    end
+  end
+
+  -- These can start new flights, so do them after walking the table.
+  for _, f in pairs(rerouted) do reroute(f) end
+  for _, f in pairs(landed) do
+    local dest = storage.pads[f.dest_id]
+    if dest and dest.entity.valid then
+      destroy_flight(f)
+      storage.flights[f.id] = nil
+      arrive(f, dest)
+    else
+      reroute(f) -- the pad vanished in the last few ticks: take off again
+    end
+  end
+end
+
+-- Event handlers (control.lua routes these) ---------------------------------------------------
+
+function flights.on_tick(event)
+  local tick = event.tick
+  if next(storage.launching) then process_launches(tick) end
+  if next(storage.flights) then
+    update_flights(tick)
+    if tick % SOUND_INTERVAL == 0 then
+      Flight.play_sounds(storage.flights, C.SOUND_FLYING, SOUND_RANGE, MAX_SOUNDS)
+    end
+  end
+end
+
+-- The launch power spike lasts one second; drop the usage back to idle (v1 did this in
+-- the same 30-tick bookkeeping pass that docks drones).
+function flights.on_bookkeeping(event)
+  for _, data in pairs(storage.pads) do
+    if data.spike_until and event.tick >= data.spike_until then
+      if data.power and data.power.valid then data.power.power_usage = C.POWER_IDLE end
+      data.spike_until = nil
+    end
+  end
+end
+
+-- Remote interface backing (scripts/remote.lua) -----------------------------------------------
+
+-- SPEC M4: queue one delivery, taking the cargo out of the origin's inventory and one
+-- docked drone. true, or false if it can't. The payload formula is the dispatcher's
+-- (M5) business: an explicit send ships what it's asked to, on one drone.
+function flights.send(from_unit, to_unit, item_name, count)
+  local origin = pads.data_for_unit(from_unit)
+  local dest = pads.data_for_unit(to_unit)
+  if not (origin and origin.entity and origin.entity.valid) then return false end
+  if not (dest and dest.entity and dest.entity.valid) then return false end
+  if origin.id == dest.id then return false end
+  if type(count) ~= "number" or count < 1 then return false end
+  if origin.drones < 1 then return false end
+  local inv = origin.entity.get_inventory(defines.inventory.chest)
+  if not inv or inv.get_item_count(item_name) < count then return false end
+  local removed = inv.remove({ name = item_name, count = count })
+  if removed < count then
+    if removed > 0 then inv.insert({ name = item_name, count = removed }) end
+    return false
+  end
+  origin.drones = origin.drones - 1
+  queue_job(origin, { dest_id = dest.id, cargo = { name = item_name, count = count }, kind = "delivery" })
+  local key = item_key(item_name, nil)
+  dest.inbound[key] = (dest.inbound[key] or 0) + count
+  dest.inbound_drones = dest.inbound_drones + 1
+  return true
+end
+
+-- Drones in the air (runway-queued jobs don't count).
+function flights.count_in_air()
+  local n = 0
+  for _ in pairs(storage.flights) do n = n + 1 end
+  return n
+end
+
+return flights

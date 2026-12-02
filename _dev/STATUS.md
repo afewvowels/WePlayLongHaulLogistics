@@ -11,7 +11,7 @@ Started: 2026-12-02
 | M1 | #2 | done (attempt 1, run 1) | `RESULT: M1 PASSED` (pass=77 fail=0 pending=21) |
 | M2 | #3 | done (attempt 2: review fixes R6–R10, run 1) | `RESULT: M2 PASSED` (pass=92 fail=0 pending=11) |
 | M3 | #4 | done (attempt 2: review fixes R13–R15, run 1) | `RESULT: M3 PASSED` (pass=103 fail=0 pending=0) |
-| M4 | #5 | not started | |
+| M4 | #5 | done (attempt 1, run 1) | `RESULT: M4 PASSED` (pass=128 fail=0 pending=0) |
 | M5 | #6 | not started | |
 | M6 | #7 | not started | |
 | M7 | #8 | not started | |
@@ -20,6 +20,80 @@ Started: 2026-12-02
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M4 (2026-12-02, attempt 1)
+Open review items first: R16 (`on_configuration_changed` in control.lua is now one
+function: `ensure_storage()` + `storage.force_tier = {}`, so a mod change can't leave a
+stale tier), R17 (pads.lua uses the dot style `selected.to_be_deconstructed()`), R18
+(throwaway probe BEFORE any M4 code: `pairs(section.filters)` keeps empty slot indices
+in place — before strip `1=empty, 2=iron-plate, 3=wp-long-haul-drone`, after the docking
+pass slot 2 still held iron-plate and slot 3 was gone — so the pairs-index approach in
+`strip_drone_requests`/`read_sections` is correct and needs no `get_slot` loop; probe
+file deleted). All three marked DONE in REVIEW.md.
+
+- `scripts/flights.lua` (new, the M4 module; registers no events itself, rule 7; state
+  only in storage). Ported from v1 control.lua's flight sections (main branch, 1.1.x),
+  adapted to the 2.x modules:
+  - `send(from_unit, to_unit, item_name, count)` (remote, D1): checks both unit numbers
+    are registered pads with valid entities (different pads), count ≥ 1, ≥ 1 docked
+    drone, and enough of the item in the origin's chest; `remove`s the cargo and takes
+    one docked drone, queues `{dest_id, cargo={name,count}, kind="delivery"}`
+    (FIFO, sets `storage.launching`), and pre-counts the destination's
+    `inbound_drones`/`inbound[key]` exactly like v1's dispatcher did at queue time
+    (so `pad()` reports it before takeoff and `pad_contents` reverses it on mining).
+    `false` on any failed check (nothing taken).
+  - `flights.on_tick` (control.lua): `process_launches` — one launch per pad per 60
+    ticks via `next_launch_tick`; a loaded job's first launch waits while
+    `is_powered(data)` is false (buffer ≥ 1 MJ; a pad with no/invalid power helper
+    counts as powered, v1), empty jobs launch unpowered. `launch_next` cancels a job
+    whose destination vanished before takeoff (re-dock the drone, insert cargo back,
+    spill any that doesn't fit). Otherwise: `launch_flight` + launch sound + power
+    spike (`power_usage = POWER_LAUNCH`, `spike_until = tick + 60`).
+    Then `update_flights` — `Flight.step` for every drone in the air; destination
+    checked every 10 ticks and culling every 15 (staggered by flight id); on
+    `"landed"`: `destroy_flight` + `arrive` (unload cargo into the destination — spill
+    the remainder; release inbound counts; dock if `drones < capacity_for`, else send
+    it empty to `nearest_with_room` as kind `"return"`, else park the drone item in the
+    inventory, else spill it). Dead surfaces drop the flight. Flying sound loop
+    through `Flight.play_sounds` every 28 ticks (clip ~0.46 s, range 48, max 6).
+  - `reroute(f)`: destination removed mid-flight → `nearest_with_room` from
+    `Flight.ground(f)` (free room = capacity − docked − inbound, which handles
+    `capacity − drones` going negative after `on_research_reversed`), count cargo and
+    drone inbound there, `kind="reroute"`, retint the map dot, `fly_to_pad` without
+    `from_pad` (already airborne). No pad anywhere: spill cargo and drone where it is.
+  - Flight Library calls: `Flight.new` + `Flight.fly_to_pad` with the runway takeoff
+    (`from_pad`/`from_dir = Flight.dir_vector(data.direction)`) and destination pad
+    direction. Settings read fresh every pass (no upvalue cache): fancy flights off →
+    `straight = true`; traffic pattern on → `first_turn = last_turn = "R"`; banking off
+    → `banking_off = true`. Sprites from the starter graphics: `wp-long-haul-drone-`
+    loaded/unloaded (+`-shadow`); mod-data `wp-long-haul` gives banks = 5 (memoised
+    lazily, module load never touches prototypes) → `split_banks` mode with the
+    `-hull-<n>`/`-shadow-<n>` animations. Map dot `item/wp-long-haul-drone`, tint
+    `C.COLOR[kind]`, visible per show-map-drones setting. Culling (160+ tiles from
+    every player): render objects parked in `f.held` + `f.hidden` so the library stops
+    touching them (map dot keeps moving); restored on redraw with `frame = -1`.
+- `control.lua`: requires flights; one `on_event(on_tick, flights.on_tick)`; the single
+  `on_nth_tick(30)` registration is now a wrapper calling `docking.update` AND
+  `flights.on_bookkeeping` (spike drop-back to 500 kW once `spike_until` passes — v1
+  ran it in the same 30-tick pass). Rule 7 still holds (one registration per event id,
+  only control.lua registers).
+- `scripts/remote.lua`: added `send = flights.send` and `flights = flights.count_in_air`
+  to the `wp-long-haul` interface (SPEC remote table, M4 rows).
+- `scripts/constants.lua`, `docking.lua`, `pads.lua` (beyond R17), data/settings/
+  locale: untouched — M4 needs no new constants outside flights.lua-local v1 timings
+  (RENDER_RANGE 160, CULL_INTERVAL 15, DEST_CHECK 10, SOUND_INTERVAL 28/RANGE 48/
+  MAX 6) and no new locale keys.
+- Deliberate v1 differences, all sanctioned by SPEC/D-files: no `finish_old_flight`
+  or `not f.mode` branch (D5, no v1-save compat), no alt-mode cargo icon and no live
+  map-dot update for flights already in the air (both are SPEC M9 bullets), remote
+  `send()`/`flights()` are new (D1).
+- Evidence: `ftest --milestone M4` run 1: `RESULT: M4 PASSED` (pass=128 fail=0
+  pending=0). All 15 `[M4]` checks green on the first run: unpowered queueing,
+  90-tick power wait (queue stays 1, nothing flies), launch at 1 MW drawn, A→B flight
+  landed in 470 ticks with the 50 plates, docking/inbound bookkeeping, idle power back
+  after the spike, reroute-to-A with zero spill after B was removed at 60 ticks
+  airborne, and the pre-takeoff cancellation re-docking drone and cargo at A.
+  No error/warning/traceback lines in factorio-current.log.
 
 ### M3 review 1 fixes (2026-12-02, attempt 2)
 Fixed R13, R14, R15 from the after-M3 review; touched `scripts/docking.lua`,
@@ -350,6 +424,26 @@ behavior and accept plain-table writes.
     quality key decides which qualities it consumes (not probed), and mixed qualities
     would dock as identical drones. Matches the SPEC storage sketch and v1 (no quality);
     if M4+ cargo needs per-quality drone slots, that is the point to revisit.
+18. U18 (M4) — `send()` deliberately ignores the per-drone payload: 50 iron plates
+    (2500 kg) fly on one 250 kg drone. The SPEC M4 row for `send` is "queues one
+    delivery (takes the cargo out of the origin's inventory and one docked drone)" with
+    no cap, and the M4 checks require exactly this (50 plates land intact on one
+    flight); the `floor(payload / weight)` items-per-drone formula belongs to M5's
+    dispatcher ("Loads: fill pads send full drones…"). If the reviewer wants send() to
+    cap at payload, it's a small change in flights.send.
+19. U19 (M4) — the empty "return" hop started by `arrive` (destination slots full)
+    launches with no power gate, no launch sound and no 1 MW spike, and does not
+    consume the origin's `next_launch_tick` (it calls `launch_flight` directly, not the
+    queue). v1 parity (same code path there); flagging so it reads as intentional.
+20. U20 (M4) — two M4 bullets are only half-live headless and the rest is M9's by the
+    SPEC file layout: alt-mode cargo icons above loaded drones are NOT implemented yet
+    (M9 bullet), and map dots honour `show-map-drones` at flight creation but a setting
+    flip does not update flights already in the air until M9's `on_runtime_mod_setting_changed`
+    handler. Settings otherwise read fresh every pass (nothing cached in upvalues).
+21. U21 (M4) — quality carry-over from U17: `send()` cargo is stored without a quality
+    field (normal), and docked drones stay a flat count, so a mixed-quality world would
+    fly normal drones/cargo regardless of what was taken. Base-only tests; revisit when
+    M5's dispatcher reads real inventory stacks.
 
 ## Resolved
 - (M3) U11: done — `scripts/remote.lua` now takes `capacity`/`payload` from

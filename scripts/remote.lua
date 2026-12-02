@@ -5,6 +5,7 @@
 local C = require("scripts.constants")
 local pads = require("scripts.pads")
 local docking = require("scripts.docking")
+local flights = require("scripts.flights")
 
 local M = {}
 
@@ -38,7 +39,10 @@ function M.register()
   remote.add_interface(C.REMOTE_NAME, {
     pad = M.pad_info,
     pad_count = M.pad_count,
-    -- M4 adds send/flights, M5 dispatch/set_priority/set_fill, M6 rebalance.
+    -- M4 (SPEC remote table): queue one delivery; number of drones in the air.
+    send = flights.send,
+    flights = flights.count_in_air,
+    -- M5 adds dispatch/set_priority/set_fill, M6 rebalance.
   })
 end
 

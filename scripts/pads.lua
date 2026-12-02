@@ -421,7 +421,7 @@ function pads.on_rotate(event, reverse)
   local data = pads.get_data(selected)
   -- R11: the game doesn't rotate entities marked for deconstruction, and swapping a
   -- marked pad would silently drop the order and redirect its robots.
-  if data and selected.force == player.force and not selected:to_be_deconstructed() then
+  if data and selected.force == player.force and not selected.to_be_deconstructed() then
     rotate_pad(data, reverse)
   end
 end

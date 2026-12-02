@@ -1,7 +1,7 @@
 {
   "mod": "WePlayLongHaulLogistics",
   "started": "2026-12-02 13:55",
-  "status": "idle",
+  "status": "running",
   "note": "",
   "order": [
     "M0",
@@ -71,13 +71,15 @@
     "M4": {
       "title": "flights (issue #5 \u00b7 `scripts/flights.lua`)",
       "phase": "implement",
-      "attempts": 0,
+      "attempts": 1,
       "review_rounds": 0,
       "escalations": 0,
-      "last_ftest": "",
-      "base_commit": "",
+      "last_ftest": "RESULT: M4 PASSED",
+      "base_commit": "5e9c2e2289413adbd3b310f6efdce47260749e06",
       "lane_notes": [],
-      "verdict_misses": 0
+      "verdict_misses": 0,
+      "gh_started": true,
+      "agent_errors": 0
     },
     "M5": {
       "title": "dispatcher (issue #6 \u00b7 `scripts/dispatcher.lua`)",
@@ -136,6 +138,9 @@
     }
   },
   "events": [
+    "2026-12-02 15:11  M4: junior exited 0; orchestrator ftest -> RESULT: M4 PASSED",
+    "2026-12-02 14:59  M4: junior attempt 1/5",
+    "2026-12-02 14:59  run started (M0 to M4)",
     "2026-12-02 14:53  finished the requested range (M0 to M3)",
     "2026-12-02 14:53  M3: VERDICT APPROVED",
     "2026-12-02 14:52  M3: review round 2 by claude",
