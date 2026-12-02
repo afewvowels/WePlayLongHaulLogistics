@@ -167,11 +167,11 @@
     },
     "M5c": {
       "title": "loads and the automatic pass (issue #15 \u00b7 part of #6 \u00b7 tests: junior \u00b7 `scripts/dispatcher.lua`)",
-      "phase": "review_test",
-      "attempts": 0,
+      "phase": "implement",
+      "attempts": 1,
       "review_rounds": 0,
       "escalations": 0,
-      "last_ftest": "",
+      "last_ftest": "RESULT: M5c PASSED",
       "base_commit": "b322297fb3e50deceaf82c0fab4d074865c3a0ad",
       "lane_notes": [],
       "verdict_misses": 0,
@@ -181,10 +181,14 @@
       "agent_errors": 0,
       "test_feedback": "Validation passed.\nCurrent mod (before M5c is built): 20 [M5c] checks, 7 of them FAIL.\nReference build: RESULT: M5c PASSED",
       "test_escalated": true,
-      "test_esc_tries": 1
+      "test_esc_tries": 1,
+      "test_ready": true
     }
   },
   "events": [
+    "2026-12-02 21:09  M5c: junior exited 0; orchestrator ftest -> RESULT: M5c PASSED",
+    "2026-12-02 20:56  M5c: junior attempt 1/5",
+    "2026-12-02 20:56  M5c: test approved - the implementer starts",
     "2026-12-02 20:55  M5c: claude reviews the new test",
     "2026-12-02 20:54  M5c: test validation passed",
     "2026-12-02 20:53  M5c: test-writer (codex) attempt 4",
@@ -261,9 +265,6 @@
     "2026-12-02 18:28  M5a: claude reviews the new test",
     "2026-12-02 18:28  M5a: test validation passed",
     "2026-12-02 18:26  M5a: test-writer (codex) attempt 4",
-    "2026-12-02 18:26  M5a: test-writer used 3 tries - escalating to codex",
-    "2026-12-02 18:26  M5a: test review: CHANGES",
-    "2026-12-02 18:25  M5a: claude reviews the new test (final say)",
-    "2026-12-02 18:25  M5a: codex first pass recommends CHANGES"
+    "2026-12-02 18:26  M5a: test-writer used 3 tries - escalating to codex"
   ]
 }

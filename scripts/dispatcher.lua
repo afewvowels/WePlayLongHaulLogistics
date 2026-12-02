@@ -1,4 +1,4 @@
--- WePlay: Long Haul Logistics Drones (v2) — M5a+M5b (issue #13 + #14, part of #6).
+-- WePlay: Long Haul Logistics Drones (v2) — M5a+M5b+M5c (issues #13 + #14 + #15, part of #6).
 -- The dispatcher sends drones from pads that have items to pads that request them.
 -- M5a covers one dispatch pass, run by the remote `dispatch()` (M5c lets it run by
 -- itself every 60 ticks): per surface, every pad request with a positive shortfall
@@ -20,7 +20,13 @@
 -- `storage.dispatch_round` (R52, v1's `dispatch_round`/`serve_level`); the
 -- per-pad request cursor inside a pass is pass-local. Also the remote
 -- `set_priority`.
--- M5c adds the supplier load modes.
+-- M5c adds the SUPPLIER load modes that decide how much each drone carries —
+-- "fill": full drones; "spread" (default): the shortfall split over the
+-- supplier's docked drones with a floor of 10% of a full load — and the
+-- automatic pass (control.lua runs dispatch() every DISPATCH_INTERVAL ticks;
+-- the remote dispatch() still runs one pass right now, and both bump the same
+-- storage.dispatch_round, so rotation carries across automatic passes for free).
+-- Also the remote set_fill.
 -- SPEC rule 7: this module never registers events. All state lives in storage; the
 -- `pass` table below is a per-call cache of game reads (inventories, networks),
 -- thrown away when the pass ends.
@@ -214,17 +220,38 @@ local function invalidate_network(pass, supplier, need, removed, candidates)
   end
 end
 
+-- M5c (SPEC issue #15): how much each drone carries depends on the SUPPLIER's
+-- mode. "fill" (set_fill true) sends full drones. "spread" (the default) splits
+-- the shortfall over the supplier's docked drones, but a load is never less
+-- than 10% of a full load (at least 1 item):
+--   load = min(items per drone, max(10% of items per drone, ceil(shortfall / docked)))
+-- worked out ONCE for a request when its first drone is loaded (stored on the
+-- pass-local need), so later drones of the same request keep that plan and the
+-- last one simply carries the shortfall left. Each drone then carries
+-- min(load, shortfall left, stock). The need tables are rebuilt every pass, so
+-- the plan is recomputed with that pass's shortfall and docked count.
+local function drone_load(need, supplier, per_drone)
+  if supplier.fill then return per_drone end
+  if not need.load then
+    local docked = math.max(1, supplier.drones) -- find_supplier guarantees > 0
+    local tenth = math.max(1, math.floor(per_drone * 0.1))
+    need.load = math.min(per_drone, math.max(tenth, math.ceil(need.shortfall / docked)))
+  end
+  return need.load
+end
+
 -- Load one drone for a need, exactly like send() queues a job: cargo out of
 -- the supplier, one docked drone, the job on the supplier's runway, drone and
 -- cargo counted inbound at the requester. Returns true if a drone was sent.
--- M5a load: min(items per drone, shortfall left, stock) — the fill/spread
--- modes come with M5c.
+-- Load size comes from the supplier's mode (drone_load above); every term is
+-- capped by the shortfall left and the supplier's stock, so a load is >= 1
+-- (shortfall > 0 and stock > 0 are checked by the caller and find_supplier).
 local function send_one_drone(pass, need, candidates)
   local supplier, have = find_supplier(pass, need, candidates)
   if not supplier then return false end
 
   local per_drone = items_per_drone(need.item.name, supplier.entity.force)
-  local count = math.min(per_drone, need.shortfall, have)
+  local count = math.min(drone_load(need, supplier, per_drone), need.shortfall, have)
   local removed = flights.queue_delivery(supplier, need.data, need.item.name, need.item.quality, count)
   if removed <= 0 then
     pass.stock[supplier.id][need.key] = 0
@@ -315,6 +342,13 @@ function dispatcher.dispatch()
         end
         entry.wanted = entry.wanted + request.count
       end
+      -- R61: cache "does this pad request key X" from the merged needs we just
+      -- built, so stock_of/invalidate_network's request_lookup finds a hit and
+      -- never re-reads the compiled filters this pass. Same keys requested_items
+      -- would produce (drone filters already skipped, count > 0).
+      local lookup = {}
+      for _, entry in ipairs(order) do lookup[entry.key] = true end
+      pass.lookup[data.id] = lookup
       local needs = {}
       for _, entry in ipairs(order) do
         local shortfall = remote_shortfall(pass, data, entry.wanted, entry.item, entry.key)
@@ -346,7 +380,8 @@ function dispatcher.dispatch()
     table.sort(priorities, function(a, b) return a > b end)
     for _, p in ipairs(priorities) do
       local members = members_by_priority[p]
-      table.sort(members, function(a, b) return a.data.id < b.data.id end)
+      -- R61: no sort here — members are appended while walking pads_on_surface,
+      -- which is already id-sorted, so the group list is sorted by construction.
       serve_group(pass, round, members, pads_on_surface)
     end
   end
@@ -363,6 +398,20 @@ function dispatcher.set_priority(unit_number, p)
   if type(p) ~= "number" or p ~= p then return false end -- nil/NaN/strings refused
   p = math.floor(p)
   data.priority = math.max(C.MIN_PRIORITY, math.min(C.MAX_PRIORITY, p))
+  return true
+end
+
+-- M5c remote (SPEC: like the GUI does): switch a pad's load mode. true = fill
+-- (send full drones), false = spread (the default, split over docked drones
+-- with a 10%-of-a-full-load floor). The mode lives on the pad record, so it
+-- survives rotation (same id) and is what dispatch reads through drone_load.
+-- Same live-entity guard as set_priority (R55); the value is coerced through
+-- Lua truthiness — any non-boolean reads as a mode switch, unlike set_priority
+-- there is no nonsense value to refuse (see STATUS U33).
+function dispatcher.set_fill(unit_number, on)
+  local data = pads.data_for_unit(unit_number)
+  if not (data and data.entity and data.entity.valid) then return false end
+  data.fill = on and true or false
   return true
 end
 

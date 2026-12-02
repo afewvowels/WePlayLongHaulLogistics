@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-02 20:55
+**Updated:** 2026-12-02 21:09
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -16,13 +16,16 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M4 flights (issue #5 · `scripts/flights.lua | done | 1 | 2 | 0 | RESULT: M4 PASSED |
 | M5a shortfalls and suppliers (issue #13 · pa | done | 1 | 2 | 0 | RESULT: M5a PASSED |
 | M5b priorities and taking turns (issue #14 · | done | 1 | 2 | 0 | RESULT: M5b PASSED |
-| M5c loads and the automatic pass (issue #15  | review_test | 0 | 0 | 0 |  |
+| M5c loads and the automatic pass (issue #15  | implement | 1 | 0 | 0 | RESULT: M5c PASSED |
 | M6 rebalancing (issue #7 · `scripts/rebalan | implement | 0 | 0 | 0 |  |
 | M7 pad panel (issue #8 · `scripts/gui.lua`) | implement | 0 | 0 | 0 |  |
 | M8 circuit network (issue #9 · `scripts/cir | implement | 0 | 0 | 0 |  |
 | M9 blueprints, settings paste, polish (issu | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-02 21:09  M5c: junior exited 0; orchestrator ftest -> RESULT: M5c PASSED
+- 2026-12-02 20:56  M5c: junior attempt 1/5
+- 2026-12-02 20:56  M5c: test approved - the implementer starts
 - 2026-12-02 20:55  M5c: claude reviews the new test
 - 2026-12-02 20:54  M5c: test validation passed
 - 2026-12-02 20:53  M5c: test-writer (codex) attempt 4
@@ -100,6 +103,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 18:28  M5a: test validation passed
 - 2026-12-02 18:26  M5a: test-writer (codex) attempt 4
 - 2026-12-02 18:26  M5a: test-writer used 3 tries - escalating to codex
-- 2026-12-02 18:26  M5a: test review: CHANGES
-- 2026-12-02 18:25  M5a: claude reviews the new test (final say)
-- 2026-12-02 18:25  M5a: codex first pass recommends CHANGES

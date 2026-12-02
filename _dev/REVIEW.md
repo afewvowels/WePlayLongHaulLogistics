@@ -1024,7 +1024,13 @@ My items:
   `pass.lookup[data.id]` (one `true` per merged key, drone filters already skipped). Then `request_lookup` only falls
   back to `requested_items` on a cache miss. This is a small saving once M5c runs the pass every 60 ticks, and it gives
   identical results. While you're there, the second `table.sort(members, ...)` is redundant, because members are
-  appended in `pads_on_surface` order, which is already sorted by id. Harmless, so remove it or leave it.
+  appended in `pads_on_surface` order, which is already sorted by id. Harmless, so remove it or leave it. — DONE (M5c)
+  (`dispatch` now fills `pass.lookup[data.id]` with one `true` per merged need key right after
+  building `merged`/`order`, so `request_lookup` hits the cache for every pad on a dispatched
+  surface and the `requested_items` fallback only runs for a pad dispatch itself skipped; the
+  redundant `table.sort(members, ...)` is gone with a comment saying why members are id-sorted
+  by construction. Same keys as the old lazy build — merged needs come from the same
+  `requested_items` list.)
 
 UNSURE answers:
 - U32: Keep the single global counter. It's v1 parity. Every group and surface in one pass sees the same round, so the

@@ -6,6 +6,7 @@ local C = require("scripts.constants")
 local pads = require("scripts.pads")
 local docking = require("scripts.docking")
 local flights = require("scripts.flights")
+local dispatcher = require("scripts.dispatcher")
 local mod_remote = require("scripts.remote")
 
 -- Create the storage tables from SPEC "Storage" if they are missing. Idempotent so
@@ -85,6 +86,12 @@ script.on_nth_tick(C.BOOKKEEPING_INTERVAL, function(event)
   docking.update(event)
   flights.on_bookkeeping(event)
 end)
+
+-- M5c (issue #15): the dispatch pass runs by itself every DISPATCH_INTERVAL ticks.
+-- Same function as the remote dispatch(), so the automatic passes advance the same
+-- storage.dispatch_round the pad/request rotation is derived from (R52). One
+-- registration for this interval (rule 7).
+script.on_nth_tick(C.DISPATCH_INTERVAL, dispatcher.dispatch)
 
 -- Any research event resets the per-force tier cache (SPEC M3).
 script.on_event({

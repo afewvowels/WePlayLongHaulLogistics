@@ -14,7 +14,7 @@ Started: 2026-12-02
 | M4 | #5 | done (attempt 2: review fixes R19, R21-surface, R22, R23 + nits R29-R31) | `RESULT: M4 PASSED` (pass=128 fail=0 pending=0) |
 | M5a | #13 | done (attempt 2: review fixes R46, R40, R47 + R39 split; R38/R37 in attempt 1) | `RESULT: M5a PASSED` (pass=168 fail=0 pending=0) |
 | M5b | #14 | done (attempt 2: review fixes R52, R55, R57; R53/R54/R56 test items marked REPLY) | `RESULT: M5b PASSED` (pass=188 fail=0 pending=0) |
-| M5c | #15 | not started | |
+| M5c | #15 | done (attempt 1: load modes + automatic pass + R61, run 1) | `RESULT: M5c PASSED` (pass=210 fail=0 pending=0) |
 | M6 | #7 | not started | |
 | M7 | #8 | not started | |
 | M8 | #9 | not started | |
@@ -22,6 +22,66 @@ Started: 2026-12-02
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M5c (2026-12-02, attempt 1)
+Loads and the automatic pass (issue #15). Open review items first: R61 was the
+only unmarked implementer item (Claude's after-M5b, nit) — done, see below.
+Files touched: `scripts/dispatcher.lua` (load modes, `set_fill`, R61),
+`control.lua` (one `on_nth_tick(60)` registration + require), `scripts/remote.lua`
+(`set_fill`), REVIEW.md marker, this file. No data/settings/locale change, no
+new storage field (`fill` was pre-filled false by M2's `register_pad`, and
+`pad()` has reported it since M2), test files untouched. Rule 7 holds: only
+control.lua registers; `scripts/dispatcher.lua` registers nothing.
+
+- `scripts/dispatcher.lua` — supplier load modes (SPEC M5c), all in
+  `drone_load` (new) + one changed line in `send_one_drone`:
+  - "fill" (`set_fill(unit, true)`): load = items per drone — `min(ipd,
+    shortfall left, stock)` is exactly the M5a rule, unchanged.
+  - "spread" (default, `fill == false`): `load = min(ipd, max(10% of ipd,
+    ceil(shortfall / docked)))` worked out ONCE when the request's first drone
+    is loaded, stored on the pass-local `need.load` (need tables are rebuilt
+    every pass, so the plan always uses that pass's live shortfall and docked
+    count); each drone then carries `min(load, shortfall left, stock)`. Row 1's
+    delivery check proves the once-not-per-drone semantics: coal P=125, 250 over
+    4 drones lands as sorted {61,63,63,63}, not {63,63,62,62}.
+  - The 10% floor is `math.max(1, math.floor(per_drone * 0.1))` — floor, and
+    min 1 (see U34; for row 3's sulfur P=250 floor and ceil agree).
+  - `dispatcher.set_fill(unit_number, on)` (remote, SPEC M5c row): same
+    live-entity guard as `set_priority` (R55), coerces `on` through Lua
+    truthiness to a strict boolean, returns true/false (U33).
+  - R61: `dispatch` now fills `pass.lookup[data.id]` from the merged need keys
+    it has already computed (identical key set to the old lazy `request_lookup`
+    build), so `request_lookup` never re-reads compiled filters during a pass —
+    matters now the pass runs every 60 ticks. The redundant second
+    `table.sort(members, ...)` is deleted (members are id-sorted by
+    construction; comment says so).
+- `control.lua` — `script.on_nth_tick(C.DISPATCH_INTERVAL, dispatcher.dispatch)`
+  (interval 60 already in constants). Deliberately the SAME function object as
+  the remote `dispatch()`, per the M5b forward note: automatic passes bump the
+  same `storage.dispatch_round`, so pad/request rotation carries across
+  automatic passes with no extra state.
+- `scripts/remote.lua` — `set_fill = dispatcher.set_fill` added to the
+  `wp-long-haul` interface (SPEC remote table, M5c row).
+- Automatic-pass safety for the earlier files (why 210/210 still passes):
+  every M5a/M5b request+`dispatch()` pair runs in one step handler (one tick),
+  suppliers there hold one docked drone and stay unpowered, so an extra
+  scheduled pass can only re-derive shortfall 0 from the queue-time
+  reservations and ship nothing; M5b even comments on the automatic pass in
+  S7. M5a/M5b load totals are unchanged by the modes (their shortfalls fit one
+  drone's load; the file header says so and M5a S13/S16 re-derive the same
+  loads under both modes).
+- Evidence: `ftest --milestone M5c` run 1: `RESULT: M5c PASSED` (pass=210
+  fail=0 pending=0) — all 22 `[M5c]` checks green first run, incl. row 1's
+  once-computed split arrival sequence {61,63,63,63}, row 2's 2 full drones /
+  2 still docked, row 3's 10% floor (3 jobs at 25 each, 7 docked), row 4's
+  fill-vs-spread under a half load plus `set_fill(..., false)` landing, the
+  review's scenario G cap-to-P + stock-term split {50,100}, and row 5's hard
+  timing bounds (same tick 0 queued, first automatic job by T+50, state frozen
+  through T+55, second job by T+60). No error/warning/traceback lines in
+  factorio-current.log; "the whole step sequence finished".
+- Deliberately NOT done (later milestones): rebalance/hubs beyond the
+  `last_supply_tick` write (M6), GUI switch (M7), blueprint tags `wp_fill`
+  (M9).
 
 ### M5b review 1 fixes (2026-12-02, attempt 2)
 Fixed the open implementer items from the after-M5b reviews — R52 (blocking, Codex,
@@ -786,6 +846,20 @@ behavior and accept plain-table writes.
     dispatches triggered by traffic on ANY surface. v1 parity and rotation is still
     fair within a surface (the same round feeds all groups); flag in case a per-surface
     counter is preferred.
+33. U33 (M5c) — `set_fill(unit_number, on)` accepts ANY value and coerces it through
+    Lua truthiness (`on and true or false`), returning true for a live pad. This
+    differs from `set_priority`, which refuses non-numbers/NaN: there the SPEC pins a
+    0-255 range so nonsense is detectable, while a mode switch has only two states and
+    Lua's truthiness is the natural reading of "bool" (the SPEC remote-table row, GUI
+    in M7 always passes a boolean). Say if a strict `type(on) == "boolean"` refusal is
+    preferred; it is a one-line change.
+34. U34 (M5c) — the spread load's 10% floor is computed as `math.max(1,
+    math.floor(per_drone * 0.1))`. The SPEC says "never less than 10% of a full load
+    (at least 1 item)" without rounding direction; the M5c test's own reference
+    computations (row-1 delivery guard and plan, lines 167/295) use `floor(P * 0.1)`,
+    and floor is the interpretation that never inflates a load above the exact 10%.
+    The shipped scenarios can't tell (sulfur P=250 is a multiple of 10), but for e.g.
+    an ipd of 45 floor gives 4 vs ceil 5. Flagging the choice, not the behaviour.
 
 ## Resolved
 - (M3) U11: done — `scripts/remote.lua` now takes `capacity`/`payload` from
