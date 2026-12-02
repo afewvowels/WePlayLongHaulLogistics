@@ -5,5 +5,5 @@
   "author": "afewvowels",
   "factorio_version": "2.1",
   "dependencies": ["base >= 2.1", "WePlayFlightLib >= 0.1.9"],
-  "description": "Launch pads and cargo biplanes move items between distant outposts at any range, with no coverage map. (Placeholder description — final wording is the reviewer's per D3.)"
+  "description": "Long-range logistics with no coverage map. Build launch pads at your main base and your outposts and stock them with cargo drones. When a pad requests items its own robot network can't supply, a drone flies them in from another pad that has them, at any distance on the same surface. Research increases drone payload and how many drones each pad holds. Requires the WePlay Flight Library."
 }

@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------------------------------
+Version: 2.0.0
+Date: 2026-12-02
+  Major Features:
+    - Rebuilt from scratch for Factorio 2.1. Flying is now handled by the WePlay Flight Library.
+  Info:
+    - Saves from 1.x versions are not migrated. Start a new game or remove the old pads first.

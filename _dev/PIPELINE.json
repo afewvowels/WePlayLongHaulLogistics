@@ -18,9 +18,9 @@
   "milestones": {
     "M0": {
       "title": "skeleton that loads (issue #1 \u00b7 `info.json, settings.lua, control.lua`)",
-      "phase": "implement",
+      "phase": "review",
       "attempts": 1,
-      "review_rounds": 0,
+      "review_rounds": 1,
       "escalations": 0,
       "last_ftest": "RESULT: M0 PASSED",
       "base_commit": "ae6022b244ef4393cc5dd24cf02519d207731ca5",
@@ -130,6 +130,7 @@
     }
   },
   "events": [
+    "2026-12-02 14:03  M0: review round 1 by claude",
     "2026-12-02 14:03  M0: junior exited 0; orchestrator ftest -> RESULT: M0 PASSED",
     "2026-12-02 13:55  M0: junior attempt 1/5",
     "2026-12-02 13:55  run started (M0 to M3)"
