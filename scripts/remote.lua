@@ -7,6 +7,7 @@ local pads = require("scripts.pads")
 local docking = require("scripts.docking")
 local flights = require("scripts.flights")
 local dispatcher = require("scripts.dispatcher")
+local rebalancing = require("scripts.rebalancing")
 
 local M = {}
 
@@ -49,7 +50,9 @@ function M.register()
     dispatch = dispatcher.dispatch,
     set_priority = dispatcher.set_priority,
     set_fill = dispatcher.set_fill,
-    -- M6 adds rebalance.
+    -- M6 (SPEC remote table): run one rebalance pass right now. The 300-tick
+    -- handler in control.lua runs the same function by itself.
+    rebalance = rebalancing.rebalance,
   })
 end
 

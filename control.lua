@@ -7,6 +7,7 @@ local pads = require("scripts.pads")
 local docking = require("scripts.docking")
 local flights = require("scripts.flights")
 local dispatcher = require("scripts.dispatcher")
+local rebalancing = require("scripts.rebalancing")
 local mod_remote = require("scripts.remote")
 
 -- Create the storage tables from SPEC "Storage" if they are missing. Idempotent so
@@ -92,6 +93,11 @@ end)
 -- storage.dispatch_round the pad/request rotation is derived from (R52). One
 -- registration for this interval (rule 7).
 script.on_nth_tick(C.DISPATCH_INTERVAL, dispatcher.dispatch)
+
+-- M6 (issue #7): the rebalancing pass runs by itself every REBALANCE_INTERVAL ticks
+-- (300, a different interval from the 30/60 ones above, so nothing is overwritten —
+-- rule 7). Same function as the remote rebalance(), which runs one pass right now.
+script.on_nth_tick(C.REBALANCE_INTERVAL, rebalancing.rebalance)
 
 -- Any research event resets the per-force tier cache (SPEC M3).
 script.on_event({

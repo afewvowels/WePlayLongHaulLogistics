@@ -448,6 +448,19 @@ function flights.queue_delivery(origin, dest, name, quality, count)
   return removed
 end
 
+-- SPEC M6: queue one EMPTY drone (kind "rebalance"). The mirror of queue_delivery
+-- without the cargo: a docked drone leaves the origin, the job queues on the origin's
+-- runway, and the destination counts the drone inbound from the queueing tick (R24
+-- accounting, so free_room stays honest and a pad never reserves the same slot twice).
+-- Empty jobs have no power gate — process_launches only gates jobs with cargo (M4).
+-- Callers check the pads themselves, like queue_delivery: both records must have live
+-- entities on the same surface, and the origin must have a docked drone to give up.
+function flights.queue_empty(origin, dest, kind)
+  origin.drones = origin.drones - 1
+  queue_job(origin, { dest_id = dest.id, kind = kind })
+  dest.inbound_drones = dest.inbound_drones + 1
+end
+
 -- SPEC M4: queue one delivery, taking the cargo out of the origin's inventory and one
 -- docked drone. true, or false if it can't. The payload formula is the dispatcher's
 -- (M5) business: an explicit send ships what it's asked to, on one drone.
