@@ -802,3 +802,44 @@ existing same-surface cross-force behavior is consistent with the R21 ruling.
   passes see the landed plates once and that the cargo reservation is gone.
 
 Recommendation: APPROVED.
+
+## Claude — 2026-12-02 — after M5a
+
+TESTRESULTS 18:47:18 shows `RESULT: M5a PASSED` (168/0/0). I re-read `scripts/dispatcher.lua` end to end, the
+`queue_delivery`/`send` split in flights.lua, the R40 change in pads.lua, remote.lua and control.lua.
+- R46 is done correctly. `invalidate_network` only touches pads whose network and local count are already cached.
+  A pad on that network that hasn't been read yet will read live counts later, after the removal, so it's right
+  either way. The supplier itself is skipped, which is correct: its chest and its network drop by the same amount.
+  A requesting pad's stock always caches its local count first (`stock_of`), so "stock cached but local count not
+  cached" can't happen on a requesting pad. The arithmetic covers every case that matters.
+- R40 is done. `last_supply_tick` is nil until the first supply. M6 must treat nil as "not a hub" (STATUS has the note).
+- R47 is done (comment only).
+- Inbound bookkeeping is the same everywhere. `queue_delivery` adds `count` under `item_key(name, quality)`. `arrive`
+  subtracts it (with a floor of 0), `release_reservation` reverses it for queued jobs, and `reroute` moves it. nil
+  quality and "normal" give the same key in all three places.
+- There's still no event registration, no on_load and no upvalue state. The `pass` cache lives only for the call.
+  `pairs` runs over integer pad ids and surface indices, and ties go to the first pad found, so the order is
+  deterministic. LuaLogisticNetwork compared with `==` compares identity, which is what's wanted here.
+- SPEC M5a is fully covered and nothing beyond it is included (no priorities, load modes or automatic pass).
+- No player-facing text was added, so there's no locale work.
+
+Codex's first pass (R48–R50) has only test items. I agree with all three; they're answered below.
+
+- R51 (nit, optional): scripts/dispatcher.lua `item_key`, scripts/flights.lua `item_key` and scripts/pads.lua
+  `release_reservation` (the inline `name .. "/" .. (quality or "normal")`). That's now three copies of the inbound-key
+  rule. If one of them changes (for example, if M5b/M5c start keeping a real quality), reservations stop cancelling out
+  and the shortfalls drift without any error. Put one `item_key` in a shared place that sits low in the require order
+  (constants.lua, or a function exported from pads.lua) and use it in all three.
+
+Test items (for the user; they don't block the implementer):
+- R48: Agreed. Both variants are cheap. With one copper cable outside, s9a should still send 60. That pins down the
+  "holds some outside" reading, which is v1's 1:1 rule. With s8a off any network, it should keep its circuits and its
+  drone, because with no network there's nothing outside the pad to top it up. The current code passes both.
+- R49: Agreed. A requester on a second, unresearched force (100 kg payload) and the supplier on the researched force
+  (250 kg) should give one job of 5 uranium-238. Cross-force service on one surface is the R21 parity ruling, so
+  that's the expected result, not a bug.
+- R50: Agreed. Raising r1's request to 120 after the first landing and expecting exactly 20 from sb is the cheapest
+  way to catch a cargo reservation that never gets released.
+- R41–R44 (agreed in the previous review) are still not in `M5a.lua`. I'd add them in the same edit as R48–R50.
+
+D4 desktop checks for M5a: none new. Dispatch has no GUI and no per-player state.

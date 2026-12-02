@@ -1,6 +1,202 @@
 # TESTRESULTS.md
 Written by ftest.py after every run, newest first. Don't edit by hand.
 
+## 2026-12-02 18:49:51 | RESULT: M5a PASSED
+`ftest.py /home/user/projects/mods/WePlayLongHaulLogistics --test /home/user/projects/factorio-test/tests/WePlayLongHaulLogistics --milestone M5a`
+
+```text
+=== ftest ===
+Mod: WePlayLongHaulLogistics 2.0.0 (factorio_version 2.1)
+Enabled: base, WePlayLongHaulLogistics, WePlayFlightLib
+Test: /home/user/projects/factorio-test/tests/WePlayLongHaulLogistics (files: M0, M1, M2, M3, M4, M5a)
+Running: /home/user/projects/factorio/bin/x64/factorio --test-scenario wp-test --mod-directory /home/user/projects/factorio-test/run/mods --test-ticks 13048
+
+--- results (scoring up to M5a) ---
+LOG: ---- M0 ----
+PASS: [M0] the mod is loaded
+PASS: [M0] Flight Library is loaded as a dependency
+PASS: [M0] map setting wp-long-haul-fancy-flights default (expected true, got true)
+PASS: [M0] map setting wp-long-haul-banking default (expected true, got true)
+PASS: [M0] map setting wp-long-haul-traffic-pattern default (expected true, got true)
+PASS: [M0] map setting wp-long-haul-show-map-drones default (expected false, got false)
+PASS: [M0] map setting wp-long-haul-max-pads default (expected 10, got 10)
+LOG: ---- M1 ----
+PASS: [M1] entity 'wp-long-haul-pad-placer' exists
+PASS: [M1] placer type (expected "simple-entity-with-owner", got "simple-entity-with-owner")
+PASS: [M1] placer health (expected 500, got 500)
+PASS: [M1] placer mines into the pad item
+PASS: [M1] entity 'wp-long-haul-pad-north' exists
+PASS: [M1] pad-north type (expected "logistic-container", got "logistic-container")
+PASS: [M1] pad-north is a buffer chest (expected "buffer", got "buffer")
+PASS: [M1] pad-north has 80 slots (expected 80, got 80)
+PASS: [M1] pad-north health (expected 500, got 500)
+PASS: [M1] entity 'wp-long-haul-pad-east' exists
+PASS: [M1] pad-east type (expected "logistic-container", got "logistic-container")
+PASS: [M1] pad-east is a buffer chest (expected "buffer", got "buffer")
+PASS: [M1] pad-east has 80 slots (expected 80, got 80)
+PASS: [M1] pad-east health (expected 500, got 500)
+PASS: [M1] entity 'wp-long-haul-pad-south' exists
+PASS: [M1] pad-south type (expected "logistic-container", got "logistic-container")
+PASS: [M1] pad-south is a buffer chest (expected "buffer", got "buffer")
+PASS: [M1] pad-south has 80 slots (expected 80, got 80)
+PASS: [M1] pad-south health (expected 500, got 500)
+PASS: [M1] entity 'wp-long-haul-pad-west' exists
+PASS: [M1] pad-west type (expected "logistic-container", got "logistic-container")
+PASS: [M1] pad-west is a buffer chest (expected "buffer", got "buffer")
+PASS: [M1] pad-west has 80 slots (expected 80, got 80)
+PASS: [M1] pad-west health (expected 500, got 500)
+PASS: [M1] item 'wp-long-haul-pad' exists
+PASS: [M1] pad item places the placer (expected "wp-long-haul-pad-placer", got "wp-long-haul-pad-placer")
+PASS: [M1] pad item stack size (expected 10, got 10)
+PASS: [M1] item 'wp-long-haul-drone' exists
+PASS: [M1] drone stack size (expected 10, got 10)
+PASS: [M1] recipe 'wp-long-haul-pad' exists
+PASS: [M1] recipe wp-long-haul-pad ingredients (expected "{accumulator = 1, [\"advanced-circuit\"] = 10, concrete = 20, [\"electric-engine-unit\"] = 10, [\"steel-plate\"] = 20}", got "{accumulator = 1, [\"advanced-circuit\"] = 10, concrete = 20, [\"electric-engine-unit\"] = 10, [\"steel-plate\"] = 20}")
+PASS: [M1] recipe wp-long-haul-pad takes 10 s (expected 10, got 10)
+PASS: [M1] recipe wp-long-haul-pad starts locked
+PASS: [M1] recipe 'wp-long-haul-drone' exists
+PASS: [M1] recipe wp-long-haul-drone ingredients (expected "{[\"advanced-circuit\"] = 5, [\"electric-engine-unit\"] = 2, [\"flying-robot-frame\"] = 1, [\"steel-plate\"] = 5}", got "{[\"advanced-circuit\"] = 5, [\"electric-engine-unit\"] = 2, [\"flying-robot-frame\"] = 1, [\"steel-plate\"] = 5}")
+PASS: [M1] recipe wp-long-haul-drone takes 10 s (expected 10, got 10)
+PASS: [M1] recipe wp-long-haul-drone starts locked
+PASS: [M1] custom_input 'wp-long-haul-rotate' exists
+PASS: [M1] wp-long-haul-rotate is linked to rotate (expected "rotate", got "rotate")
+PASS: [M1] custom_input 'wp-long-haul-reverse-rotate' exists
+PASS: [M1] wp-long-haul-reverse-rotate is linked to reverse-rotate (expected "reverse-rotate", got "reverse-rotate")
+PASS: [M1] sound wp-long-haul-drone-launch exists
+PASS: [M1] sound wp-long-haul-drone-flying exists
+PASS: [M1] entity 'wp-long-haul-pad-power' exists
+PASS: [M1] pad-power type (expected "electric-energy-interface", got "electric-energy-interface")
+PASS: [M1] entity 'wp-long-haul-pad-signals' exists
+PASS: [M1] pad-signals type (expected "constant-combinator", got "constant-combinator")
+PASS: [M1] virtual_signal 'wp-long-haul-drones-available' exists
+PASS: [M1] virtual_signal 'wp-long-haul-drones-total' exists
+PASS: [M1] virtual_signal 'wp-long-haul-drones-inbound' exists
+PASS: [M1] virtual_signal 'wp-long-haul-network-drones' exists
+PASS: [M1] technology 'wp-long-haul-logistics' exists
+PASS: [M1] tech wp-long-haul-logistics prerequisites (expected "concrete,electric-energy-accumulators,robotics", got "concrete,electric-energy-accumulators,robotics")
+PASS: [M1] tech wp-long-haul-logistics cost (expected 150, got 150)
+PASS: [M1] technology 'wp-long-haul-cargo-capacity-1' exists
+PASS: [M1] tech wp-long-haul-cargo-capacity-1 prerequisites (expected "wp-long-haul-logistics", got "wp-long-haul-logistics")
+PASS: [M1] tech wp-long-haul-cargo-capacity-1 cost (expected 300, got 300)
+PASS: [M1] tech wp-long-haul-cargo-capacity-1 is an upgrade tech
+PASS: [M1] technology 'wp-long-haul-cargo-capacity-2' exists
+PASS: [M1] tech wp-long-haul-cargo-capacity-2 prerequisites (expected "production-science-pack,wp-long-haul-cargo-capacity-1", got "production-science-pack,wp-long-haul-cargo-capacity-1")
+PASS: [M1] tech wp-long-haul-cargo-capacity-2 cost (expected 500, got 500)
+PASS: [M1] tech wp-long-haul-cargo-capacity-2 is an upgrade tech
+PASS: [M1] Long haul logistics unlocks both recipes
+PASS: [M1] graphics.lua is required (mod-data wp-long-haul exists)
+LOG: ---- M2 ----
+LOG: [M2] built a east placer at {x = -40, y = 0}
+LOG: [M2] built a north placer at {x = 40, y = 0}
+PASS: [M2] placed wp-long-haul-pad-north at {x = 0, y = 30}
+PASS: [M2] the placer is swapped out right away (expected 0, got 0)
+PASS: [M2] an east-facing placer becomes wp-long-haul-pad-east
+PASS: [M2] a north-facing placer becomes wp-long-haul-pad-north
+PASS: [M2] remote pad() knows the swapped-in pad
+PASS: [M2] pad() reports its direction (expected 4, got 4)
+PASS: [M2] a pad built directly (not from the placer) is registered too
+PASS: [M2] pad_count counts the three pads (expected 3, got 3)
+PASS: [M2] one hidden power interface under the pad (expected 1, got 1)
+PASS: [M2] one hidden signal combinator under the pad (expected 1, got 1)
+PASS: [M2] the signal combinator can't be destroyed
+PASS: [M2] red and green script wires join the pad to its signal combinator
+PASS: [M2] removed pad 'east' is forgotten
+PASS: [M2] removed pad 'east' leaves no hidden helpers behind (expected 0, got 0)
+PASS: [M2] removed pad 'direct' is forgotten
+PASS: [M2] removed pad 'direct' leaves no hidden helpers behind (expected 0, got 0)
+PASS: [M2] removed pad 'north' is forgotten
+PASS: [M2] removed pad 'north' leaves no hidden helpers behind (expected 0, got 0)
+PASS: [M2] pad_count is 0 after removing every pad (expected 0, got 0)
+LOG: ---- M3 ----
+PASS: [M3] placed wp-long-haul-pad-north at {x = -40, y = 0}
+PASS: [M3] placed wp-long-haul-pad-north at {x = 0, y = 30}
+PASS: [M3] placed wp-long-haul-pad-north at {x = 40, y = 0}
+PASS: [M3] test setup: a drone request is set on a pad
+PASS: [M3] capacity is 20 drones with no capacity research (expected 20, got 20)
+PASS: [M3] payload is 100 kg (in grams) with no capacity research (expected 100000, got 100000)
+PASS: [M3] 20 of 25 drones put in the inventory dock (expected 20, got 20)
+PASS: [M3] the 5 drones over capacity stay in the inventory (expected 5, got 5)
+PASS: [M3] 7 drones dock in the other pad (expected 7, got 7)
+PASS: [M3] capacity rises to 30 after Cargo capacity 1 (expected 30, got 30)
+PASS: [M3] payload rises to 250 kg after Cargo capacity 1 (expected 250000, got 250000)
+PASS: [M3] the leftover drones dock once there's room (expected 25, got 25)
+PASS: [M3] no drones left in the inventory (expected 0, got 0)
+PASS: [M3] drone requests are removed from pads
+PASS: [M3] mining a pad gives its 25 docked drones back (expected 25, got 25)
+PASS: [M3] a destroyed pad spills its 7 docked drones (expected 7, got 7)
+LOG: ---- M4 ----
+PASS: [M4] placed wp-long-haul-pad-north at {x = -50, y = 50}
+PASS: [M4] placed wp-long-haul-pad-north at {x = 50, y = 50}
+PASS: [M4] placed wp-long-haul-pad-north at {x = 50, y = 80}
+PASS: [M4] placed wp-long-haul-pad-north at {x = 20, y = 80}
+PASS: [M4] placed wp-long-haul-pad-north at {x = 90, y = -80}
+PASS: [M4] send() queues a delivery from A to B (expected true, got true)
+PASS: [M4] the delivery takes one docked drone (expected 4, got 4)
+PASS: [M4] the delivery waits on A's runway (expected 1, got 1)
+PASS: [M4] B counts the drone as inbound (expected 1, got 1)
+PASS: [M4] the cargo is taken out of A's inventory (expected 250, got 250)
+PASS: [M4] a loaded drone doesn't launch with just under 1 MJ stored (expected 0, got 0)
+PASS: [M4] ...and stays queued on the runway (expected 1, got 1)
+PASS: [M4] the drone launches once the pad has power
+PASS: [M4] the runway queue is empty after the launch (expected 0, got 0)
+PASS: [M4] a launch draws 1 MW (expected 16666.666666667 +/- 1, got 16666.666666667)
+LOG: [M4] the A->B flight took 470 ticks
+PASS: [M4] the drone lands at B and unloads its 50 iron plates (expected 50, got 50)
+PASS: [M4] the drone docks at B (expected 1, got 1)
+PASS: [M4] B no longer counts it as inbound (expected 0, got 0)
+PASS: [M4] A's power use drops back to 500 kW after the launch (expected 8333.3333333333 +/- 1, got 8333.3333333333)
+PASS: [M4] send() queues a second delivery (expected true, got true)
+PASS: [M4] the rerouted cargo lands at D, the nearest pad with room (A and C are full) (expected 30, got 30)
+PASS: [M4] the rerouted drone docks at D (expected 1, got 1)
+PASS: [M4] nothing goes to E, which has room but is further (expected 0, got 0)
+PASS: [M4] A still holds the 220 plates it didn't send (expected 220, got 220)
+PASS: [M4] no cargo is spilled on the ground (expected 0, got 0)
+PASS: [M4] send() queues a delivery to C (expected true, got true)
+PASS: [M4] no drone takes off for a pad that's gone (expected 0, got 0)
+PASS: [M4] the drone re-docks at A (expected 30, got 30)
+PASS: [M4] the cargo goes back into A's inventory (expected 220, got 220)
+PASS: [M4] placed wp-long-haul-pad-north at {x = -20, y = 20}
+PASS: [M4] placed wp-long-haul-pad-north at {x = -80, y = 20}
+PASS: [M4] send() queues a delivery from F to D (expected true, got true)
+PASS: [M4] send() queues a delivery from G to D (expected true, got true)
+PASS: [M4] D counts both queued deliveries as inbound (expected 2, got 2)
+PASS: [M4] mining a pad returns its docked drones plus the one queued on its runway (expected 3, got 3)
+PASS: [M4] mining a pad returns its inventory plus the queued cargo (100 plates) (expected 100, got 100)
+PASS: [M4] removing F releases its reservation at D exactly once (expected 1, got 1)
+PASS: [M4] a destroyed pad spills its docked drones plus the one queued on its runway (expected 3, got 3)
+PASS: [M4] a destroyed pad spills the queued cargo (at least 40 plates, got 40)
+PASS: [M4] destroying G releases its reservation at D exactly once (expected 0, got 0)
+PASS: [M4] the whole step sequence finished (stopped at '-')
+LOG: ---- M5a ----
+PASS: [M5a] every scenario pad is registered: remote pad() answers for all of them
+LOG: [M5a] payload 250000 g; iron-plate=1000g(250/drone), copper-plate=1000g(250/drone), coal=2000g(125/drone), stone=2000g(125/drone), plastic-bar=500g(500/drone), sulfur=1000g(250/drone), steel-plate=2500g(100/drone), electronic-circuit=500g(500/drone), copper-cable=250g(1000/drone), iron-gear-wheel=1000g(250/drone), iron-stick=500g(500/drone), solid-fuel=1000g(250/drone), pipe=5000g(50/drone)
+LOG: [M5a] uranium-238 weighs 50000 g, payload 250000 g -> one drone carries 5
+PASS: [M5a] the job queues on the nearer supplier sa's runway and takes its only docked drone; the farther sb is untouched
+PASS: [M5a] the cargo is taken out of sa (200 - 100 shipped) and the drone is counted inbound at r1
+PASS: [M5a] the pad 5 tiles from r1 on another surface never supplies: dispatch runs per surface, so sa ships
+PASS: [M5a] the job dispatch queued delivers exactly the 100 iron plates to r1
+PASS: [M5a] with 40 already held in the pad, only the 60 short are shipped (100 - 40) (expected 40, got 40)
+PASS: [M5a] a request the pad can cover itself (shortfall 0 or less) sends nothing anywhere
+PASS: [M5a] drone requests are ignored even though the drone request is verifiably in r4's section when the pass runs: the 50 stone ship from the nearest pad, while s4b - full drone slots AND 5 spare drone items in its chest - queues nothing new, keeps its 5 spare drones, and only one drone becomes inbound
+PASS: [M5a] before the pass, 60 plastic are genuinely in the air to r5 with nothing landed yet
+PASS: [M5a] with 60 already inbound, dispatch ships only the remaining 40 (100 - 60) (expected 60, got 60)
+PASS: [M5a] of 100 requested, the 20 in the pad itself and the 30 in its robot network are each subtracted once: exactly 50 are shipped (expected 50, got 50)
+PASS: [M5a] the closest pad is skipped as a supplier because it is on the requester's own robot network; the off-network pad ships the rest (40 requested - 20 the network holds = 20)
+PASS: [M5a] the closer pad (25 tiles) requests the item itself and sits in a robot network that holds none of it outside the pad (rp8's area contains nothing but s8a), so it does not supply; the farther non-requesting pad ships all 100 - skipping a supplier for merely HAVING a network fails this too
+PASS: [M5a] the nearer pad requests the item itself but its robot network holds 200 outside the pad, so it may supply: s9a ships all 60 (100 -> 40) and the farther s9b is untouched
+PASS: [M5a] the nearer pad with a drone but no stock, and the pad with stock but no drone, are both skipped; the far pad with both ships exactly 100
+LOG: [M5a] iron-stick 500 g at payload 250000 g -> 500 per drone
+PASS: [M5a] nearest first with a stock limit: a 30-item pad sends all it has, and the next-nearest covers the remaining 70 (100 -> 30)
+PASS: [M5a] sending stops once the shortfall is covered: the far pad keeps its drone and stock, and r11 counts exactly two inbound drones
+PASS: [M5a] a second dispatch pass on the same request ships nothing: the cargo the first pass took out of its suppliers counts as inbound at r11, so s11c keeps its stock, drone and empty runway and r11 still counts exactly two inbound drones
+PASS: [M5a] one pass serves both sections of r12: 50 pipe from section 1 and all 30 available solid fuel toward the 100 requested in section 2, with two drones inbound
+PASS: [M5a] capped at items per drone: r13 asks for 6 uranium-238, the supplier holds 15, and exactly one drone load of 5 is taken out (stock 15 -> 10), one job queued, one drone inbound
+PASS: [M5a] the whole step sequence finished (stopped at '-')
+pass=168 fail=0 pending=0
+
+RESULT: M5a PASSED   (full log: /home/user/projects/factorio/factorio-current.log)
+```
+
 ## 2026-12-02 18:47:18 | RESULT: M5a PASSED
 `ftest.py /home/user/projects/mods/WePlayLongHaulLogistics --test /home/user/projects/factorio-test/tests/WePlayLongHaulLogistics --milestone M5a`
 
@@ -3863,42 +4059,6 @@ RESULT: M4 PASSED   (full log: /home/user/projects/factorio/factorio-current.log
 ```
 
 ## 2026-12-02 15:27:58 | RESULT: M4 FAILED
-`ftest.py /home/user/projects/mods/WePlayLongHaulLogistics --test /home/keith/.hermes/profiles/junior/cache/scratch/m4fix_probe2.lua --milestone M4`
-
-```text
-=== ftest ===
-Mod: WePlayLongHaulLogistics 2.0.0 (factorio_version 2.1)
-Enabled: base, WePlayLongHaulLogistics, WePlayFlightLib
-Test: /home/keith/.hermes/profiles/junior/cache/scratch/m4fix_probe2.lua
-Running: /home/user/projects/factorio/bin/x64/factorio --test-scenario wp-test --mod-directory /home/user/projects/factorio-test/run/mods --test-ticks 36600
-
---- results (scoring up to M4) ---
-PASS: placed wp-long-haul-pad-north at {x = 0, y = -50}
-PASS: placed wp-long-haul-pad-north at {x = 0, y = 50}
-PASS: placed wp-long-haul-pad-north at {x = -70, y = -50}
-PASS: placed wp-long-haul-pad-north at {x = -40, y = -50}
-PASS: send far (expected true, got true)
-LOG: far: flights=1 at +100
-LOG: far: flights=1 at +200
-LOG: far: flights=1 at +300
-LOG: far: flights=1 at +400
-LOG: far: flights=1 at +500
-LOG: far: flights=1 at +600
-LOG: far: flights=1 at +700
-LOG: far: flights=1 at +800
-LOG: far: flights=1 at +900
-FAIL: timed out: far flight lands
-PASS: send close (30 tiles) (expected true, got true)
-LOG: close: flights=1 at +100
-LOG: close: flights=1 at +200
-LOG: close: flights=1 at +300
-LOG: close: flights=1 at +400
-pass=6 fail=1 pending=0
-
-RESULT: M4 FAILED   (full log: /home/user/projects/factorio/factorio-current.log)
-```
-
-## 2026-12-02 15:27:18 | RESULT: M4 FAILED
 `ftest.py /home/user/projects/mods/WePlayLongHaulLogistics --test /home/keith/.hermes/profiles/junior/cache/scratch/m4fix_probe2.lua --milestone M4`
 
 ```text
