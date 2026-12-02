@@ -170,6 +170,7 @@
     }
   },
   "events": [
+    "2026-12-02 18:41  M5a: the review didn't reach REVIEW.md - the orchestrator saved the reply there (check the reviewer's write permissions)",
     "2026-12-02 18:39  M5a: codex first pass recommends CHANGES",
     "2026-12-02 18:37  M5a: review round 1 by codex then claude",
     "2026-12-02 18:37  M5a: junior exited 0; orchestrator ftest -> RESULT: M5a PASSED",
@@ -248,7 +249,6 @@
     "2026-12-02 14:15  M2: junior attempt 1/5",
     "2026-12-02 14:15  M1: VERDICT APPROVED",
     "2026-12-02 14:13  M1: review round 1 by claude",
-    "2026-12-02 14:13  M1: junior exited 0; orchestrator ftest -> RESULT: M1 PASSED",
-    "2026-12-02 14:05  M1: junior attempt 1/5"
+    "2026-12-02 14:13  M1: junior exited 0; orchestrator ftest -> RESULT: M1 PASSED"
   ]
 }

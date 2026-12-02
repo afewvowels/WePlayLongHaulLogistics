@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-02 18:39
+**Updated:** 2026-12-02 18:41
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -23,6 +23,7 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M9 blueprints, settings paste, polish (issu | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-02 18:41  M5a: the review didn't reach REVIEW.md - the orchestrator saved the reply there (check the reviewer's write permissions)
 - 2026-12-02 18:39  M5a: codex first pass recommends CHANGES
 - 2026-12-02 18:37  M5a: review round 1 by codex then claude
 - 2026-12-02 18:37  M5a: junior exited 0; orchestrator ftest -> RESULT: M5a PASSED
@@ -102,4 +103,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 14:15  M1: VERDICT APPROVED
 - 2026-12-02 14:13  M1: review round 1 by claude
 - 2026-12-02 14:13  M1: junior exited 0; orchestrator ftest -> RESULT: M1 PASSED
-- 2026-12-02 14:05  M1: junior attempt 1/5

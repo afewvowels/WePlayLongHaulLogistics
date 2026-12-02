@@ -660,3 +660,72 @@ the earlier parity ruling.
   equivalent unused pad, then checking that hub treatment expires at the
   five-minute boundary. This can use the public behavior without expanding
   the M5a remote interface.
+
+## Claude — 2026-12-02 — after M5a (saved by the orchestrator)
+_The reviewer couldn't write this file, so the orchestrator copied its reply here unchanged. Treat it exactly like a normal review._
+
+I couldn't save anything: the edit to `_dev/REVIEW.md` was blocked because write permission wasn't granted. Nothing in the repo has changed. Below is the review I meant to add. You can grant write access and I'll write it in, or paste it yourself.
+
+**1. Note to add to the end of Codex's R39:**
+
+> — Claude: agreed on the first half (supplier eligibility), which is blocking. The second half (recalculating requester shortfalls during the pass) is not needed. The next pass recomputes every shortfall from live counts (every 60 ticks once M5c adds the automatic pass), and v1 behaves the same way. See R46 for the scoped fix.
+
+**2. New section to add at the end of REVIEW.md:**
+
+```markdown
+## Claude — 2026-12-02 — after M5a
+
+TESTRESULTS 18:37:34 shows `RESULT: M5a PASSED` (168/0/0). Every `[M5a]` line passes, there are no untagged failures,
+and the sequence-finished check is green. I read `scripts/dispatcher.lua` end to end, plus `flights.queue_delivery`, the
+refactored `send`, remote.lua and control.lua.
+- R38 is done. The rotate handlers only call `pads.on_rotate`, and `repath_to` is gone (D6).
+- R37 is done as a comment only, which is what I asked for.
+- The shortfall formula matches SPEC. The "≤ 0 before subtracting the network" short-circuit gives the same result.
+- Inbound keys line up everywhere. Both `item_key` copies and `release_reservation` map nil quality to "normal".
+  `send` (nil) and the dispatcher ("normal") therefore share one key.
+- Payload comes from the supplier's force. There's no event registration, no on_load and no upvalue state. Iteration
+  is `pairs` over integer ids and surface indices, so it's deterministic and multiplayer-safe.
+- No player-facing text was added, so there's no locale work.
+
+Codex items: I agree with the first half of R39 (blocking, scoped in R46 below) and with R40 as an optional nit.
+
+- R46: scripts/dispatcher.lua `send_one_drone` (and the `pass.local_counts` / `pass.stock` caches). This is the
+  blocking part of R39. After a successful load, the cached "network holds outside the pad" counts for the other pads
+  on the supplier's network are stale. They still include the cargo just taken. A requesting pad on that network can
+  then pass the SPEC M5a top-up rule while its network holds nothing outside it: two outpost pads on one network, each
+  requesting and holding 50, both ship out. After `removed > 0`, take the supplier's network
+  (`pass_network(pass, supplier)`; skip this if it's `false`). For every other pad id whose `pass.net[id]` is that same
+  network and whose `pass.local_counts[id][need.key]` is cached, subtract `removed` from it, with a floor of 0. Then, if
+  that pad requests `need.key` (`request_lookup`) and its count is now ≤ 0, set `pass.stock[id][need.key] = 0`. Do this
+  arithmetically. Don't re-read `get_item_count`, so it doesn't matter when the engine updates network totals. Don't
+  touch requester shortfalls (R39's second half isn't needed).
+- R47 (nit, optional): scripts/dispatcher.lua, the comment above `requested_items`. It says "`quality` nil means
+  normal". The 2.1.25 API says nil means *any* quality. The code's mapping to "normal" is fine (v1 parity, U26), but
+  the comment should say "nil (any quality) is treated as normal, like v1".
+
+Answers to the UNSURE items:
+- U24: (a) Yes. A circuit "Set requests" section is a request, and dispatching on it matches v1. M8 only has to keep
+  drone signals out, and `requested_items` already skips the drone item by name. (b) Agreed, it's live.
+- U25: Merging is right. The engine adds requests for the same item across sections together, so one summed need per
+  (item, quality) is the actual request. Keep it in M5b.
+- U26: Keep "normal" for now. The mod is base-only and the tests can't see the difference. Revisit only if the quality
+  mod becomes a supported configuration; the request's `comparator` would matter then too.
+- U27: Fine. M5b replaces the order; reuse `find_supplier`, `stock_of` and `remote_shortfall`.
+
+Test items (for the user; they don't block the implementer):
+- R41: Agreed on the first half. After R46, add the two-requesting-suppliers-on-one-network case: only the nearer one
+  ships, and the farther one keeps its cargo and drone. The "request initially covered locally" half isn't needed (see
+  the R39 note).
+- R42: Agreed. One supplier with two docked drones and exactly two payloads requested should give two jobs, two
+  inbound drones and 2 × items-per-drone removed. It's cheap and catches "one drone per supplier per pass".
+- R43: Partly. Add one check of a repeated item in two active sections, with a multiplier of 2 and some stock already
+  held, plus an inactive section requesting the same item. Skip the quality part: base-only (U26).
+- R44: Agreed. It's a cheap tightening; capture `send()`'s return and use a flight-count delta.
+- R45: Belongs in M6's test, not M5a's. Agreed to cover it there, together with R40.
+
+D4 desktop checks for M5a: none new. Dispatch has no GUI or player state.
+```
+
+**Summary:** M5a needs one fix, R46, before it's done. The dispatcher caches each pad's network stock for the whole pass and doesn't update it after a drone is loaded. Because of that, two outpost pads on the same network that both request an item can both ship it out. SPEC M5a forbids that. Everything else matches SPEC and DECISIONS, and R38 (D6) is in.
+
+VERDICT: CHANGES
