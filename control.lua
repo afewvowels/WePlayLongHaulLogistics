@@ -107,6 +107,16 @@ script.on_nth_tick(C.REBALANCE_INTERVAL, rebalancing.rebalance)
 script.on_event(defines.events.on_gui_opened, gui.on_opened)
 script.on_event(defines.events.on_gui_closed, gui.on_closed)
 
+-- The pad panel's controls (M7b, issue #17): typing a priority, flipping the fill
+-- switch, ticking read-stats, picking a statistic signal, clicking a drone slot.
+-- First (and only) registration for each of these event ids (rule 7); every handler
+-- ignores events from elements that are not one of the panel's own controls.
+script.on_event(defines.events.on_gui_text_changed, gui.on_text_changed)
+script.on_event(defines.events.on_gui_switch_state_changed, gui.on_switch_state_changed)
+script.on_event(defines.events.on_gui_checked_state_changed, gui.on_checked_state_changed)
+script.on_event(defines.events.on_gui_elem_changed, gui.on_elem_changed)
+script.on_event(defines.events.on_gui_click, gui.on_click)
+
 -- Any research event resets the per-force tier cache (SPEC M3).
 script.on_event({
   defines.events.on_research_finished,

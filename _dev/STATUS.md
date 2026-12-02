@@ -17,12 +17,68 @@ Started: 2026-12-02
 | M5c | #15 | done (attempt 2: review fixes R62, R63; R64/R65/R66 test items marked REPLY) | `RESULT: M5c PASSED` (pass=210 fail=0 pending=0) |
 | M6 | #7 | done (attempt 1, run 1) | `RESULT: M6 PASSED` (pass=224 fail=0 pending=0) |
 | M7a | #16 | done (attempt 2: review fixes R75, R81 + R80 verified; R76–R79 test items marked REPLY) | `RESULT: M7a PASSED` (pass=244 fail=0 pending=0) |
-| M7b | #17 | not started | |
+| M7b | #17 | done (attempt 1, run 1) | `RESULT: M7b PASSED` (pass=255 fail=0 pending=0) |
 | M8 | #9 | not started | |
 | M9 | #10 | not started | |
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M7b (2026-12-02, attempt 1)
+Panel controls (issue #17, part of #8). Files touched: `scripts/gui.lua`,
+`control.lua` (five registrations), `locale/en/locale.cfg` (11 new placeholder
+keys + the `drone-slot-tooltip` sentence Claude's M7a locale note asked for).
+No storage-shape change: pads already carry `priority`, `fill`, `read_stats`,
+`stat_signals` (M2/M5); `data.signal_cache` is only ever written here for M8.
+
+- `scripts/gui.lua` `build` — below `drone_slots`, ported from v1 control.lua
+  1353–1397, minus the `requests-hint` label (M8/M9 wording, not in SPEC M7b):
+  - flow row: label + textfield `wp_priority` (`numeric`, `allow_decimal=false`,
+    `allow_negative=false`, `text = tostring(priority or C.DEFAULT_PRIORITY)`,
+    `style.width = 60`).
+  - `line`, switch `wp_fill_switch` (`switch_state = fill and "right" or "left"`,
+    spread/fill labels + tooltips), `line`.
+  - checkbox `wp_read_stats` (`state = read_stats ~= false`, `default-bold`).
+  - table `wp_stats` (`column_count = 2`, `horizontal_spacing = 12`): for each of
+    `C.STATS` in order (ipairs, not v1's pairs) a label `stat-<stat>` (width 170)
+    + choose-elem-button `elem_type = "signal"`, `tags = {wp_stat = <stat>}`,
+    `enabled = read_stats`. v1 passed the value with the legacy `signal=` create
+    key; here the button is created and `elem_value = {type, name}` is assigned
+    (documented [RW] in 2.1.25), skipped when the stat has no signal.
+- `scripts/gui.lua` — five input handlers + `open_data(event)` (v1's 1422–1473):
+  text→priority clamped `C.MIN_PRIORITY..C.MAX_PRIORITY` with `math.floor`,
+  switch→`data.fill`, checkbox→`data.read_stats` + enables/disables the pickers,
+  elem→copies `{type, name}` into `data.stat_signals[stat]` (nil when cleared),
+  click→takes the clicked slot's drones. Handlers guard on element name/tags and
+  on `storage.open[player_index]`, so events from other GUIs are ignored.
+  `data.signal_cache = nil` on stat changes (M8's write-only-on-change cache).
+- Deviations from v1, deliberate:
+  - Slot click takes *that slot's* count — `clamp(drones - (i-1)*10, 0, 10)`,
+    i.e. exactly the number on the button (SPEC M7b: "that slot's drones (up to
+    10)"); v1 took `min(total, 10)` whatever was clicked, so clicking an empty
+    slot still pulled 10. See UNSURE U37.
+  - The 30-tick `refresh` does NOT touch the controls (v1 parity: labels/slots
+    only). The test plan only reads control values right after (re)build; a
+    remote `set_priority` while a panel is open lands on the next reopen.
+- Rule 7: `on_gui_text_changed`, `on_gui_switch_state_changed`,
+  `on_gui_checked_state_changed`, `on_gui_elem_changed`, `on_gui_click` each get
+  their first registration in control.lua; no module registers events.
+- "Controls sit below `drone_slots`" (REVIEW.md test-idea) holds by child order.
+- Verified `column_count` is a valid `table` create parameter and `vertical_align`,
+  `font`, `horizontal_spacing`, `width` are valid runtime style props in 2.1.25
+  (docs + api.py); M7a behaviour unchanged (anchor/R75/R81 code untouched).
+- DESKTOP CHECKs for issue #12 (D4, not headless-testable): typing 300 lands 255
+  (and the text self-corrects only on the next refresh-free rebuild — v1 same);
+  the switch changes the mode (`pad().fill`); unticking read-stats disables the
+  four pickers; picking/clearing a signal changes `stat_signals`; clicking a
+  full slot gives 10 drones into the inventory (nothing when the inventory is
+  full — `player.insert` returns 0 and the count is not deducted).
+- Evidence: `ftest --milestone M7b` run 1: `RESULT: M7b PASSED`
+  (pass=255 fail=0 pending=0) — all 11 `[M7b]` checks green first run
+  (defaults 50/left/true, 2-column 8-child stats table, 4 tagged enabled pickers
+  with the default virtual signals in order, set_priority(200)/set_fill(true)
+  mirrored, close→change→reopen shows 7/left, numeric field flags), all 244
+  earlier checks still green, no script errors in factorio-current.log.
 
 ### M7a (2026-12-02, attempt 2 — review fixes)
 Fixed the open M7a review items (R75 blocking; R81 nit; R80 verified). No other
@@ -112,4 +168,15 @@ handler), `locale/en/locale.cfg` (13 new placeholder keys under `[wp-long-haul]`
   statistics signals themselves = M8; blueprint/setting-change GUI side effects = M9.
 
 ## UNSURE
+- U37 (M7b): slot-click semantics. SPEC says "moves that slot's drones (up to 10)",
+  v1's code took `min(total docked, 10)` no matter which slot was clicked (so an
+  empty slot still pulled 10). I followed SPEC's wording: only the clicked slot's
+  shown count (0 for an empty slot). Headless tests can't click (D4) — reviewer +
+  desktop check decides; if v1 parity was meant, it's a one-line change in
+  `gui.on_click`.
+- U38 (M7b): `locale/en/locale.cfg` — I appended "Click a slot to take up to 10 of
+  its drones." to the existing `drone-slot-tooltip`, per Claude's M7a locale note
+  ("M7b should update drone-slot-tooltip when clicking a slot starts taking
+  drones"). That touches reviewer-owned text; rewrite the wording freely — the
+  other 11 M7b keys are fresh placeholders as D3 allows.
 ## Resolved

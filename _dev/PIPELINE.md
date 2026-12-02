@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-02 22:49
+**Updated:** 2026-12-02 22:57
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -19,11 +19,14 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M5c loads and the automatic pass (issue #15  | done | 1 | 2 | 0 | RESULT: M5c PASSED |
 | M6 rebalancing (issue #7 · tests: junior ·  | done | 1 | 1 | 0 | RESULT: M6 PASSED |
 | M7a the panel and what it shows (issue #16 · | done | 1 | 2 | 0 | RESULT: M7a PASSED |
-| M7b the panel's controls (issue #17 · part o | implement | 0 | 0 | 0 |  |
+| M7b the panel's controls (issue #17 · part o | implement | 1 | 0 | 0 | RESULT: M7b PASSED |
 | M8 circuit network (issue #9 · `scripts/cir | implement | 0 | 0 | 0 |  |
 | M9 blueprints, settings paste, polish (issu | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-02 22:57  M7b: junior exited 0; orchestrator ftest -> RESULT: M7b PASSED
+- 2026-12-02 22:49  M7b: junior attempt 1/5
+- 2026-12-02 22:49  M7b: test approved - the implementer starts
 - 2026-12-02 22:49  M7b: the test review's 'Later' ideas were saved to REVIEW.md
 - 2026-12-02 22:49  M7b: claude reviews the new test
 - 2026-12-02 22:49  M7b: test validation passed
@@ -101,6 +104,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 20:55  M5c: claude reviews the new test
 - 2026-12-02 20:54  M5c: test validation passed
 - 2026-12-02 20:53  M5c: test-writer (codex) attempt 4
-- 2026-12-02 20:53  M5c: test-writer used 3 tries - escalating to codex
-- 2026-12-02 20:53  M5c: test review: CHANGES
-- 2026-12-02 20:52  M5c: claude reviews the new test (final say)
