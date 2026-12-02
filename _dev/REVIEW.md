@@ -1219,3 +1219,35 @@ mutable module state. No new player-facing text was added.
   or compute those ordered sequences from P.
 
 Recommendation: APPROVED.
+
+## Claude — 2026-12-02 — after M5c
+
+Round 2. TESTRESULTS 21:14:22 shows `RESULT: M5c PASSED` (210/0/0). I read the a688a95 diff and the
+`drone_load`/`send_one_drone` code it changed.
+- R62/R63 are fixed as prescribed. `drone_load` sets `need.load` on the request's first shipment, using that
+  supplier's mode: fill gives `per_drone`, and spread gives the split with the `max(1, floor(P*0.1))` floor. Later
+  suppliers in the pass reuse it. `send_one_drone` queues `min(plan, current per_drone, shortfall, stock)`, which is
+  v1's cap chain term for term. `per_drone` comes from the supplier's force (`items_per_drone(..., supplier.entity.force)`),
+  so the cross-force payload cap holds. The plan lives on the pass-local need, which is v1 parity, so nothing new is
+  stored and there's no migration or desync surface. The comments match the code.
+- Nothing else changed in this round. My round-1 notes on control.lua, remote.lua, storage and on_load still hold.
+- There are no new UNSURE items. U33/U34 are in Resolved and match my rulings. The SPEC wording for the 10% floor
+  ("never less than floor(10%)") is still a pending SPEC edit for me or the user. The code is already right, so it
+  doesn't block anything.
+- No player-facing text was added, so there's no locale or changelog work.
+
+Codex's items (round 2):
+- R67 (test): Agreed. The plan should be pass-local. v1 rebuilds its need tables every pass, and SPEC says the plan
+  uses "that pass's" shortfall. I checked the numbers. Pass two has shortfall 200 − 80 inbound = 120, and 4 docked
+  spread drones give ceil(120/4) = 30, so the result is 4 × 30 with 5 inbound drones total. A plan retained from
+  pass one would send 100 + 20. Worth adding.
+- R68 (test): Agreed. Same-runway jobs launch FIFO and at least 60 ticks apart on the same route, so arrival order is
+  queue order and the deltas can't merge if the test polls every few ticks. Check 63, 63, 63, 61 for row 1 and 100, 50
+  for G without sorting.
+
+Items R64–R66 from round 1 are still open for the test owner. Their rulings stand as written above. There are no
+implementer items in this round.
+
+D4 desktop checks for M5c: none. The load modes have no GUI until M7.
+
+VERDICT: APPROVED
