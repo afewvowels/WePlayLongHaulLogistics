@@ -87,6 +87,15 @@ C.DEFAULT_PRIORITY = 50 -- pad priority default, range 0-255, higher served firs
 C.MIN_PRIORITY = 0
 C.MAX_PRIORITY = 255
 
+-- R51: the one inbound-accounting key for an (item, quality) pair. flights.lua counts
+-- cargo inbound at queue time, pads.lua releases that reservation, dispatcher.lua
+-- subtracts it from shortfalls — all three must agree or reservations drift forever.
+-- A nil quality ("any" in the API, U26) maps to "normal", like v1. Pure function:
+-- this module still keeps no state.
+function C.item_key(name, quality)
+  return name .. "/" .. (quality or "normal")
+end
+
 C.CIRCUIT_IDS = { defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green }
 
 C.COLOR = { -- flying text / drawn label colors (M4+)

@@ -43,9 +43,11 @@ function M.register()
     -- M4 (SPEC remote table): queue one delivery; number of drones in the air.
     send = flights.send,
     flights = flights.count_in_air,
-    -- M5a (SPEC remote table): run one dispatch pass right now.
+    -- M5a/M5b (SPEC remote table): run one dispatch pass right now; change a pad's
+    -- dispatch priority (0-255, higher served first).
     dispatch = dispatcher.dispatch,
-    -- M5b/M5c add set_priority/set_fill, M6 rebalance.
+    set_priority = dispatcher.set_priority,
+    -- M5c adds set_fill, M6 rebalance.
   })
 end
 

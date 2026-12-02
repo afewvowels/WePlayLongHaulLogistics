@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-02 19:47
+**Updated:** 2026-12-02 19:58
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -15,7 +15,7 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M3 drone slots and research tiers (issue #4 | done | 1 | 2 | 0 | RESULT: M3 PASSED |
 | M4 flights (issue #5 · `scripts/flights.lua | done | 1 | 2 | 0 | RESULT: M4 PASSED |
 | M5a shortfalls and suppliers (issue #13 · pa | done | 1 | 2 | 0 | RESULT: M5a PASSED |
-| M5b priorities and taking turns (issue #14 · | review_test | 0 | 0 | 0 |  |
+| M5b priorities and taking turns (issue #14 · | implement | 1 | 0 | 0 | RESULT: M5b PASSED |
 | M5c loads and the automatic pass (issue #15  | implement | 0 | 0 | 0 |  |
 | M6 rebalancing (issue #7 · `scripts/rebalan | implement | 0 | 0 | 0 |  |
 | M7 pad panel (issue #8 · `scripts/gui.lua`) | implement | 0 | 0 | 0 |  |
@@ -23,6 +23,9 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M9 blueprints, settings paste, polish (issu | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-02 19:58  M5b: junior exited 0; orchestrator ftest -> RESULT: M5b PASSED
+- 2026-12-02 19:49  M5b: junior attempt 1/5
+- 2026-12-02 19:49  M5b: test approved - the implementer starts
 - 2026-12-02 19:47  M5b: claude reviews the new test
 - 2026-12-02 19:47  M5b: test validation passed
 - 2026-12-02 19:46  M5b: test-writer (codex) attempt 4
@@ -100,6 +103,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 16:31  M5: test validation FAILED: PROBLEMS: the reference build fails the test, so the test (not the reference) is wrong
 - 2026-12-02 16:31  M5: LANE: test_writer changed `_dev/TESTRESULTS.md`, which isn't theirs to edit - restored it
 - 2026-12-02 15:49  M5: test-writer (junior) attempt 1
-- 2026-12-02 15:49  M5: the test has no [M5] checks yet - the test-writer goes first
-- 2026-12-02 15:49  run started (M0 to M5)
-- 2026-12-02 15:36  finished the requested range (M0 to M4)

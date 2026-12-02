@@ -1,4 +1,4 @@
--- WePlay: Long Haul Logistics Drones (v2) — M5a (issue #13, part of #6).
+-- WePlay: Long Haul Logistics Drones (v2) — M5a+M5b (issue #13 + #14, part of #6).
 -- The dispatcher sends drones from pads that have items to pads that request them.
 -- M5a covers one dispatch pass, run by the remote `dispatch()` (M5c lets it run by
 -- itself every 60 ticks): per surface, every pad request with a positive shortfall
@@ -9,22 +9,29 @@
 -- that can top its stock back up (so two outposts don't ping-pong). One job per
 -- drone, each carrying min(items per drone, shortfall left, stock), queued exactly
 -- like send() does through flights.queue_delivery; the supplier is marked a hub
--- (M6). M5b adds the priority/round-robin ordering on top of `send_one_drone`;
+-- (M6).
+-- M5b adds WHO GOES FIRST when there aren't enough drones for every shortfall
+-- (issue #14): pads are served in priority groups (0-255, default 50, higher
+-- first — a whole group before any lower pad); within one priority the pads take
+-- turns, at most one drone per pad per round, and the rounds keep going until a
+-- round ships nothing (no drone idles while some pad can still use one); within a
+-- pad, its requests take turns the same way. The pad/request cursors live in
+-- storage and advance past what was last shipped, so the pad and the request that
+-- go first rotate from one pass to the next. Also the remote `set_priority`.
 -- M5c adds the supplier load modes.
 -- SPEC rule 7: this module never registers events. All state lives in storage; the
 -- `pass` table below is a per-call cache of game reads (inventories, networks),
 -- thrown away when the pass ends.
 
 local C = require("scripts.constants")
+local pads = require("scripts.pads")
 local docking = require("scripts.docking")
 local flights = require("scripts.flights")
 
 local dispatcher = {}
 local DRONE = C.DRONE
 
-local function item_key(name, quality)
-  return name .. "/" .. (quality or "normal")
-end
+local item_key = C.item_key -- R51
 
 local function distance_sq(a, b)
   local dx, dy = a.x - b.x, a.y - b.y
@@ -228,11 +235,60 @@ local function send_one_drone(pass, need, candidates)
   return true
 end
 
+-- M5b rotation state (issue #14). Two kinds of cursors, both "advance past what was
+-- last shipped, failed attempts don't move anyone" — so the pad and the request that
+-- go first rotate from one pass to the next, and no pad can monopolise the turns:
+--   rot.pad[surface][priority] = index of the group member that goes first
+--   rot.need[pad_id]           = index of that pad's need that goes first
+-- Keys are integers (surface index, pad id), entries for gone pads are harmless.
+-- Lazily created so a save written before M5b picks it up without migration code (D5).
+local function rotation_state()
+  local rot = storage.dispatch_rot
+  if not rot then
+    rot = { pad = {}, need = {} }
+    storage.dispatch_rot = rot
+  end
+  return rot
+end
+
+-- Serve one priority group until a round ships nothing. `members` is sorted by pad
+-- id; the round visits every member once, starting from `group_start` and wrapping.
+-- Each pad may load at most one drone per round (SPEC: "one drone per pad per
+-- round"), picking its own needs from its own cursor the same way. Returns the group
+-- cursor for the next pass: just past the last pad that actually shipped.
+local function serve_group(pass, rot, group_start, members, candidates)
+  local count = #members
+  local start = group_start % count
+  while true do
+    local made = false
+    local next_start = start
+    for off = 0, count - 1 do
+      local entry = members[(start + off) % count + 1]
+      local needs = entry.needs
+      local n = #needs
+      local cur = (rot.need[entry.data.id] or 0) % n
+      for noff = 0, n - 1 do
+        local need = needs[(cur + noff) % n + 1]
+        if need.shortfall > 0 and send_one_drone(pass, need, candidates) then
+          rot.need[entry.data.id] = (cur + noff + 1) % n
+          next_start = (start + off + 1) % count
+          made = true
+          break -- this pad's turn for this round is over
+        end
+      end
+    end
+    start = next_start
+    if not made then return start end
+  end
+end
+
 -- One dispatch pass (remote `dispatch()`; M5c runs it every DISPATCH_INTERVAL).
 function dispatcher.dispatch()
   local pass = new_pass()
+  local rot = rotation_state()
 
-  -- Pads per surface (drones only fly within a surface).
+  -- Pads per surface (drones only fly within a surface), sorted by id so the
+  -- round order and find_supplier's tie-break are deterministic.
   local by_surface = {}
   for _, data in pairs(storage.pads) do
     if data.entity and data.entity.valid then
@@ -242,12 +298,14 @@ function dispatcher.dispatch()
     end
   end
 
-  for _, pads_on_surface in pairs(by_surface) do
-    -- Every unmet need on this surface: one entry per (pad, item, quality).
-    -- Requests for the same item in several sections add up to a single need
-    -- before the shortfall is worked out, so a pad never ships it twice.
-    local needs = {}
-    for _, data in pairs(pads_on_surface) do
+  for surface_index, pads_on_surface in pairs(by_surface) do
+    table.sort(pads_on_surface, function(a, b) return a.id < b.id end)
+
+    -- Every unmet need on this surface, grouped per pad: one entry per (item,
+    -- quality), requests for the same item in several sections adding up to a
+    -- single need so a pad never ships it twice (U25). Pads with needs only.
+    local members_by_priority, priorities = {}, {}
+    for _, data in ipairs(pads_on_surface) do
       local merged, order = {}, {}
       for _, request in ipairs(requested_items(data.entity)) do
         local key = item_key(request.name, request.quality)
@@ -259,6 +317,7 @@ function dispatcher.dispatch()
         end
         entry.wanted = entry.wanted + request.count
       end
+      local needs = {}
       for _, entry in ipairs(order) do
         local shortfall = remote_shortfall(pass, data, entry.wanted, entry.item, entry.key)
         if shortfall > 0 then
@@ -267,18 +326,46 @@ function dispatcher.dispatch()
           }
         end
       end
-    end
-
-    -- Cover each need: keep loading drones nearest-first until the shortfall
-    -- is gone or no supplier is left. (M5b serves pads by priority/round-robin
-    -- instead of draining one need at a time; the M5a tests put one request
-    -- per pad, so the passes below already match its expectations.)
-    for _, need in ipairs(needs) do
-      while need.shortfall > 0 do
-        if not send_one_drone(pass, need, pads_on_surface) then break end
+      if #needs > 0 then
+        local p = data.priority or C.DEFAULT_PRIORITY
+        local group = members_by_priority[p]
+        if not group then
+          group = {}
+          members_by_priority[p] = group
+          priorities[#priorities + 1] = p
+        end
+        group[#group + 1] = { data = data, needs = needs }
       end
     end
+
+    -- M5b: higher priority first — a whole group is served before any lower pad
+    -- gets a drone (S2/S7); inside a group the round-robin of serve_group (S4/S4b/
+    -- S6), with the rotating cursors (S5/S6b). Pads that can no longer reach a
+    -- supplier simply ship nothing and the rounds stop.
+    table.sort(priorities, function(a, b) return a > b end)
+    local cursors = rot.pad[surface_index]
+    if not cursors then
+      cursors = {}
+      rot.pad[surface_index] = cursors
+    end
+    for _, p in ipairs(priorities) do
+      local members = members_by_priority[p]
+      table.sort(members, function(a, b) return a.data.id < b.data.id end)
+      cursors[p] = serve_group(pass, rot, cursors[p] or 0, members, pads_on_surface)
+    end
   end
+end
+
+-- M5b remote (SPEC: like the GUI does): change a pad's dispatch priority, clamped
+-- to the SPEC range 0-255 and kept a whole number. Returns false for an unknown
+-- pad or a nonsense value, true otherwise.
+function dispatcher.set_priority(unit_number, p)
+  local data = pads.data_for_unit(unit_number)
+  if not data then return false end
+  if type(p) ~= "number" or p ~= p then return false end -- nil/NaN/strings refused
+  p = math.floor(p)
+  data.priority = math.max(C.MIN_PRIORITY, math.min(C.MAX_PRIORITY, p))
+  return true
 end
 
 return dispatcher

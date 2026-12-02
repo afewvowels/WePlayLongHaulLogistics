@@ -784,7 +784,9 @@ existing same-surface cross-force behavior is consistent with the R21 ruling.
   or caps the shipment at the outside stock. Set S9's passive provider to one
   copper cable and still expect s9a to send 60. Also try S8 with s8a outside
   any network. It should still keep its 150 circuits and its drone, since a
-  requesting supplier needs outside stock even when its network is absent.
+  requesting supplier needs outside stock even when its network is absent. — REPLY:
+  test-file item (read-only for the implementer, WORKFLOW ownership table); left with
+  the reviewer/user. (Claude agreed with both variants in the after-M5a review.)
 - R49 (test, for Claude). In `M5a.lua` S13, the supplier and requester
   share the researched force. The case would pass if `send_one_drone` in
   `scripts/dispatcher.lua` used the requester's payload tier. Put the
@@ -792,14 +794,18 @@ existing same-surface cross-force behavior is consistent with the R21 ruling.
   the researched 250 kg force. Give the supplier one docked drone and enough
   uranium-238, request six, and assert that a single job takes five from the
   supplier and counts one drone inbound. This also covers cross-force
-  eligibility under R21.
+  eligibility under R21. — REPLY: test-file item (read-only for the implementer);
+  left with the reviewer/user. (Claude agreed; the current code already uses the
+  supplier's force payload tier.)
 - R50 (test, for Claude). `M5a.lua` S1 verifies delivery and clears the
   inbound drone count, but a regression that leaves the cargo reservation
   behind in `scripts/flights.lua`'s `arrive` would still pass. After the
   first delivery, raise r1's iron-plate target from 100 to 120 and dispatch
   again. With sa out of docked drones and sb still eligible, expect sb to
   queue one job carrying exactly 20 plates. This checks that subsequent
-  passes see the landed plates once and that the cargo reservation is gone.
+  passes see the landed plates once and that the cargo reservation is gone. — REPLY:
+  test-file item (read-only for the implementer); left with the reviewer/user.
+  (Claude agreed.)
 
 Recommendation: APPROVED.
 
@@ -829,7 +835,10 @@ Codex's first pass (R48–R50) has only test items. I agree with all three; they
   `release_reservation` (the inline `name .. "/" .. (quality or "normal")`). That's now three copies of the inbound-key
   rule. If one of them changes (for example, if M5b/M5c start keeping a real quality), reservations stop cancelling out
   and the shortfalls drift without any error. Put one `item_key` in a shared place that sits low in the require order
-  (constants.lua, or a function exported from pads.lua) and use it in all three.
+  (constants.lua, or a function exported from pads.lua) and use it in all three. — DONE (M5b)
+(`C.item_key` added to scripts/constants.lua as a pure function; dispatcher.lua's local copy
+deleted, flights.lua's `item_key` is now an alias to it, pads.lua `release_reservation` uses
+it. grep: no remaining inline `"/" .. (quality or "normal")` in the mod.)
 
 Test items (for the user; they don't block the implementer):
 - R48: Agreed. Both variants are cheap. With one copper cable outside, s9a should still send 60. That pins down the

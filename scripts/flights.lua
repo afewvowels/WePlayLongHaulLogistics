@@ -36,9 +36,9 @@ local DRONE_ANIM = "wp-long-haul-drone-" -- + "loaded"/"unloaded" (+ "-hull"/"-s
 
 -- Helpers -------------------------------------------------------------------------------
 
-local function item_key(name, quality)
-  return name .. "/" .. (quality or "normal")
-end
+-- R51: one shared inbound-key rule, now in constants.lua (used by pads.lua and
+-- dispatcher.lua too, so reservations always cancel out).
+local item_key = C.item_key
 
 local function distance_sq(a, b)
   local dx, dy = a.x - b.x, a.y - b.y

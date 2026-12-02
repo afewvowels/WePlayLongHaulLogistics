@@ -148,11 +148,11 @@
     },
     "M5b": {
       "title": "priorities and taking turns (issue #14 \u00b7 part of #6 \u00b7 `scripts/dispatcher.lua`)",
-      "phase": "review_test",
-      "attempts": 0,
+      "phase": "implement",
+      "attempts": 1,
       "review_rounds": 0,
       "escalations": 0,
-      "last_ftest": "",
+      "last_ftest": "RESULT: M5b PASSED",
       "base_commit": "a634c7f367d18773e1db174a12f80beb5cf734b4",
       "lane_notes": [],
       "verdict_misses": 0,
@@ -162,7 +162,8 @@
       "agent_errors": 0,
       "test_feedback": "Validation passed.\nCurrent mod (before M5b is built): 17 [M5b] checks, 10 of them FAIL.\nReference build: RESULT: M5b PASSED",
       "test_escalated": true,
-      "test_esc_tries": 1
+      "test_esc_tries": 1,
+      "test_ready": true
     },
     "M5c": {
       "title": "loads and the automatic pass (issue #15 \u00b7 part of #6 \u00b7 `scripts/dispatcher.lua`)",
@@ -177,6 +178,9 @@
     }
   },
   "events": [
+    "2026-12-02 19:58  M5b: junior exited 0; orchestrator ftest -> RESULT: M5b PASSED",
+    "2026-12-02 19:49  M5b: junior attempt 1/5",
+    "2026-12-02 19:49  M5b: test approved - the implementer starts",
     "2026-12-02 19:47  M5b: claude reviews the new test",
     "2026-12-02 19:47  M5b: test validation passed",
     "2026-12-02 19:46  M5b: test-writer (codex) attempt 4",
@@ -253,9 +257,6 @@
     "2026-12-02 16:31  M5: test-writer (junior) attempt 2",
     "2026-12-02 16:31  M5: test validation FAILED: PROBLEMS: the reference build fails the test, so the test (not the reference) is wrong",
     "2026-12-02 16:31  M5: LANE: test_writer changed `_dev/TESTRESULTS.md`, which isn't theirs to edit - restored it",
-    "2026-12-02 15:49  M5: test-writer (junior) attempt 1",
-    "2026-12-02 15:49  M5: the test has no [M5] checks yet - the test-writer goes first",
-    "2026-12-02 15:49  run started (M0 to M5)",
-    "2026-12-02 15:36  finished the requested range (M0 to M4)"
+    "2026-12-02 15:49  M5: test-writer (junior) attempt 1"
   ]
 }

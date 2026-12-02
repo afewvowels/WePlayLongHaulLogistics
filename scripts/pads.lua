@@ -217,7 +217,7 @@ local function release_reservation(job)
   if not dest then return end
   dest.inbound_drones = dest.inbound_drones - 1
   if job.cargo then
-    local key = job.cargo.name .. "/" .. (job.cargo.quality or "normal")
+    local key = C.item_key(job.cargo.name, job.cargo.quality) -- R51: shared with flights/dispatcher
     dest.inbound[key] = (dest.inbound[key] or 0) - job.cargo.count
   end
 end

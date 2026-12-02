@@ -19,6 +19,8 @@ local function ensure_storage()
   storage.next_id = storage.next_id or 1
   storage.next_flight_id = storage.next_flight_id or 1
   storage.force_tier = storage.force_tier or {}
+  -- M5b: dispatcher rotation cursors (pad groups per surface, needs per pad).
+  storage.dispatch_rot = storage.dispatch_rot or { pad = {}, need = {} }
 end
 
 script.on_init(ensure_storage)
