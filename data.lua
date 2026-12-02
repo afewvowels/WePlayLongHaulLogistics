@@ -125,7 +125,7 @@ data:extend({
   },
 })
 
--- Sounds (from Radar Probe Drone Launcher for now).
+-- Sounds (this mod's starter files).
 data:extend({
   {
     type = "sound",
@@ -240,10 +240,7 @@ data:extend({
 -- Research ---------------------------------------------------------------------
 
 local function capacity_icons()
-  if util.technology_icon_constant_capacity then
-    return util.technology_icon_constant_capacity(gfx.TECH_GFX .. "wp-long-haul-cargo-capacity.png")
-  end
-  return { { icon = gfx.TECH_GFX .. "wp-long-haul-cargo-capacity.png", icon_size = 256 } }
+  return util.technology_icon_constant_capacity(gfx.TECH_GFX .. "wp-long-haul-cargo-capacity.png")
 end
 
 data:extend({

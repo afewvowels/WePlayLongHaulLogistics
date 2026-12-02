@@ -9,7 +9,7 @@ Started: 2026-12-02
 |---|---|---|---|
 | M0 | #1 | done (attempt 1, run 2) | `RESULT: M0 PASSED` (pass=19 fail=0 pending=51) |
 | M1 | #2 | done (attempt 1, run 1) | `RESULT: M1 PASSED` (pass=77 fail=0 pending=21) |
-| M2 | #3 | not started | |
+| M2 | #3 | done (attempt 1, run 2) | `RESULT: M2 PASSED` (pass=92 fail=0 pending=11) |
 | M3 | #4 | not started | |
 | M4 | #5 | not started | |
 | M5 | #6 | not started | |
@@ -20,6 +20,67 @@ Started: 2026-12-02
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M2 (2026-12-02, attempt 1)
+- `scripts/constants.lua` (new): names and numbers from SPEC "Fixed names"/"Numbers" — placer/pad
+  names + `PAD_BY_DIR`/`DIR_BY_PAD`/`PAD_NAMES` (keys are `defines.direction` values), helper names
+  (`wp-long-haul-pad-power`/`-signals`), item/sound/signal/tech names, `DEFAULT_STAT_SIGNALS` +
+  `STATS`, the five setting names, `DRONE_STACK`, `TIERS` (2/3/4 slots x 100/250/500 kg),
+  `RESERVE_DRONES`, `HUB_MEMORY`, intervals 60/300/30, `LAUNCH_DELAY`, power numbers (J/tick,
+  `POWER_BUFFER` 2 MJ, `MIN_LAUNCH_ENERGY` 1 MJ), `DEFAULT_PRIORITY` 50 (0-255), `CIRCUIT_IDS`,
+  `COLOR` table, `REMOTE_NAME` `wp-long-haul`.
+- `scripts/pads.lua` (new, the M2 module; registers no events itself, rule 7): pad registry on
+  `storage.pads`/`by_unit`/`launching`/`open`/`next_id`.
+  - Building: `pads.on_built` on all five build events — placer builds `destroy()` the placer and
+    `create_entity` the pad for its direction at once (same position/force/quality/`player =
+    event.player_index or last_user`, no build smoke) then register; direct pad builds
+    (`is_pad` branch, e.g. editor/script via `script_raised_built`) register too. Max-pads check
+    only for `on_built_entity`/`on_robot_built_entity`/`on_space_platform_built_entity` (script
+    builds and revives bypass): over the limit `refuse_pad` removes the placer, gives the item
+    back (player.insert -> local flying text; else `spill_item_stack` + `order_deconstruction` +
+    `rendering.draw_text`). v1 parity.
+  - Registration: id from `storage.next_id`, `bind` = entity ref + `by_unit[unit_number]=id` +
+    `script.register_on_object_destroyed`; `ensure_companions` creates the power interface and
+    signal combinator at the pad position (`destructible=false`, power usage/buffer set to the
+    prototype values via script) and joins pad<->combinator with red+green script wires
+    (`connect_to(b, false, defines.wire_origin.script)`).
+  - Removing: `pad_contents` (drones + runway queue cargo, reverses destination inbound counters);
+    `on_mined` inserts it into `event.buffer` (player/robot/platform), `on_entity_died` spills it;
+    `on_object_destroyed` (unbind-first so rotation never trips it) deletes `by_unit`/`pads`/
+    `launching` entries and destroys both helpers.
+  - Rotating: `pads.on_rotate(event, reverse)` — only with empty cursor and own-force selection;
+    swaps the entity for the next direction (`(dir+4/+12)%16`) keeping inventory (parked in
+    `game.create_inventory`), logistic sections (`read_sections`/`write_sections` on the 2.x
+    `LuaLogisticPoint.sections` API), health, last_user, player-origin circuit wires (re-`connect_to`
+    with `defines.wire_origin.player`) and control-behavior settings; same pad id.
+  - Storage entries carry the SPEC fields incl. M3+ ones (`drones=0, queue={}, inbound={},
+    inbound_drones=0, priority=50, last_supply_tick=0, next_launch_tick=0, read_stats=true,
+    stat_signals` defaults) so later milestones never need migration code.
+- `scripts/remote.lua` (new): `remote.add_interface("wp-long-haul", ...)` from
+  `M.register()` — `pad(unit_number)` returns the SPEC table (`queue` = `#data.queue`,
+  `capacity`/`payload` fixed 0 until M3 per the SPEC note) or nil; `pad_count(force_name)` counts
+  registered pads of that force via `pads.count_for_force`. Registered at script-load (top-level
+  `mod_remote.register()` in control.lua) so it exists on save loads too.
+- `control.lua`: requires `scripts.pads` + `scripts.remote`; keeps `ensure_storage` on
+  on_init/on_configuration_changed; adds the registrations listed above (five build events with
+  `pads.BUILD_FILTER` = placer + 4 pads, three mine events + `on_entity_died` with
+  `pads.PAD_FILTER`, `on_object_destroyed` unfiltered, the two custom-input rotate events).
+  Still the only file that registers (rule 7).
+- `locale/en/locale.cfg`: appended one new key `pad-limit` under `[wp-long-haul]` (placeholder,
+  D3). Note: an intermediate patch accidentally re-marked the reviewer's `effect-payload`/
+  `effect-slot` lines; restored them to the reviewer text before commit — `git diff` for this
+  milestone is the single added line.
+- `data.lua`: R4 (call `util.technology_icon_constant_capacity` directly, drop dead branch) and
+  R5 (out-of-date sound comment) — both marked DONE in REVIEW.md.
+- ftest `--milestone M2`, run 1 and (after R4/R5) run 2: `RESULT: M2 PASSED`
+  (pass=92 fail=0 pending=11 — all 16 `[M2]` checks green, incl. helper counts, `destructible`,
+  script wires, and cleanup after mine/die/destroy; 11 `[M3]` checks pending). No
+  error/warning/traceback lines in factorio-current.log. Notably run 2 also had
+  `[M3] mining a pad gives its 25 docked drones back` PASS early — the harness player does have
+  a character (the old "no player character" log in M0/M1 runs came from the same else-branch
+  when `pads.east` was nil); the vanilla chest return works and `on_mined` itself inserts
+  nothing until M3 adds docked drones.
+- Not rewritten: any starter file (D2); no M3+ behaviour added (drones stay 0 until docking).
 
 ### M1 (2026-12-02, attempt 1)
 - `data.lua`: rewritten (R1). All five M0 `simple-entity-with-owner` placeholders are gone; the file now
@@ -122,6 +183,32 @@ Started: 2026-12-02
    as 64x64 (items) and 256x256 (technology) by reading PNG headers, sheet sizes come from the
    starter sprite files. Visual check of pad/drone sprites and the circuit connector variation 26
    offset is left to the user.
+9. U9 (M2) — rotating is a D4 manual-only path (custom inputs can't be fired headless). The
+   implementation is v1's swap logic ported to 2.x APIs (sections snapshot via `LuaLogisticPoint
+   .sections`/`add_section(group)`, control-behavior keys renamed for this build:
+   `circuit_condition_enabled, circuit_condition, set_requests, read_contents, read_empty_slots,
+   empty_slots_signal`, all pcall-guarded). Two known 2.x wrinkles: (a) `LuaLogisticSection.type`
+   (buffer/dump/withdrawal — new chest section kinds in 2.x) is read-only and `add_section` cannot
+   recreate it, so if a pad ever carries non-buffer section types they won't survive a rotation;
+   (b) `is_manual` is read-only too, but script-created sections are manual by construction.
+   Desktop check for M2 is exactly R-style: place a pad, request items, wire it, press R/Shift+R,
+   confirm inventory/requests/wires/health/id.
+10. U10 (M2) — the max-pads refusal path (`refuse_pad`) is likewise untestable headless (t.place
+    uses `raise_built`, which SPEC explicitly excludes from the limit; only player/robot/platform
+    builds are limited, script builds pass). Code is v1's, ported 1:1; the only new locale key
+    `wp-long-haul.pad-limit` has a placeholder value (D3). Manual check: set the limit to 1 and
+    build a second pad as a player — item comes back to the cursor inventory with flying text;
+    with a full inventory it spills marked for deconstruction.
+11. U11 (M2) — `remote pad()` before M3/M4: I return `capacity = 0` / `payload = 0` literally per
+    the SPEC table note, and `queue` as `#data.queue` (number of jobs waiting on the runway).
+    `fill`/`priority`/`drones`/`inbound_drones` read real storage values (0/false/50 defaults).
+    When M3 lands, `scripts/remote.lua` is the file to change for capacity/payload (it currently
+    keeps those two constants so pads.lua stays M2-scoped).
+12. U12 (M2) — `register_pad` stores `entity`, `power` and `signals` as LuaEntity refs in
+    `storage` (SPEC storage line suggests `entity`; Factorio 2.x persists such refs by id and
+    invalidates them on load if gone). v1 (1.1) did the same, and the API page confirms storage
+    takes "plain data and LuaObjects". If the reviewer prefers unit numbers + a rebind pass on
+    load, say so before M3 builds on it.
 
 ## Resolved
 - (M1) U1: placeholders are gone — `data.lua` was rewritten with the real M1 prototypes, which is

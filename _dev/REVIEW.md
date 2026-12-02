@@ -69,6 +69,6 @@ Answers to the UNSURE items:
   corner.
 
 - R4 (nit, optional): data.lua `capacity_icons()`. `util.technology_icon_constant_capacity` exists in this build
-  (`core/lualib/util.lua:511`), so the `if` and the fallback `return` can never run. Call it directly.
+  (`core/lualib/util.lua:511`), so the `if` and the fallback `return` can never run. Call it directly. — DONE (M2)
 - R5 (nit, optional): data.lua, the comment above the sounds ("from Radar Probe Drone Launcher for now") is out of date,
-  because the sounds are this mod's starter files. Delete it.
+  because the sounds are this mod's starter files. Delete it. — DONE (M2)
