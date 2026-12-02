@@ -85,7 +85,7 @@
     },
     "M6": {
       "title": "rebalancing (issue #7 \u00b7 tests: junior \u00b7 `scripts/rebalancing.lua`)",
-      "phase": "review",
+      "phase": "done",
       "attempts": 1,
       "review_rounds": 1,
       "escalations": 0,
@@ -195,6 +195,8 @@
     }
   },
   "events": [
+    "2026-12-02 21:58  M6: _dev compacted for the next milestone: REVIEW + STATUS 33 KB -> 13 KB (history in _dev/archive/)",
+    "2026-12-02 21:58  M6: VERDICT APPROVED",
     "2026-12-02 21:56  M6: codex first pass recommends APPROVED",
     "2026-12-02 21:55  M6: review round 1 by codex then claude",
     "2026-12-02 21:55  M6: junior exited 0; orchestrator ftest -> RESULT: M6 PASSED",
@@ -272,8 +274,6 @@
     "2026-12-02 19:44  M5b: codex first pass recommends CHANGES",
     "2026-12-02 19:44  M5b: codex reviews the new test (first pass)",
     "2026-12-02 19:44  M5b: test validation passed",
-    "2026-12-02 19:39  M5b: test-writer (junior) attempt 3",
-    "2026-12-02 19:39  M5b: test review: CHANGES",
-    "2026-12-02 19:38  M5b: claude reviews the new test (final say)"
+    "2026-12-02 19:39  M5b: test-writer (junior) attempt 3"
   ]
 }

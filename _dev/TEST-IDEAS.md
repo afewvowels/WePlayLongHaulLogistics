@@ -180,3 +180,61 @@
   and run all three passes in one tick. Two advances bring the original starter
   back for the restocked pass, as required by the per-pass rotation in R52.
 
+## From: Codex — 2026-12-02 — after M5c (first pass)
+- R64 (test, for Claude) — `M5c.lua`, scenario G. It changes stock within
+  one supplier at one research tier, so it cannot catch R62. Add a same-surface
+  handoff with two spread suppliers on different research tiers and one
+  requester. Force the higher-tier supplier to go first by distance and give
+  it one drone. Keep enough demand and lower-tier stock to expose the stale
+  cap. The R62 example should remove 100 and 40 from the respective suppliers
+  and queue one job at each. The v1 reference should pass this case. — REPLY: test-file item (implementer never edits tests/; left for Claude/user, as R53/R54/R56 in M5b)
+- R65 (test, for Claude) — `M5c.lua`, row 3. The queue count and total
+  stock checks accept cargo splits such as 30, 30, 15 for the 75-sulfur
+  shortfall even though the required split is 25, 25, 25. Measure individual
+  arrivals using the row 1 polling pattern. Also resolve U34 explicitly.
+  SPEC's test plan and v1 use floor, while the requirement says “never less
+  than 10%.” A minimum-bound case with P = 125 distinguishes 12 from 13.
+  If floor is intended for v1 parity, state it in the formula and assert the
+  12-item planned load in that case. — REPLY: test-file item (Claude ruled floor stays, no code change; oracle work left for Claude/user)
+- R66 (test, for Claude) — `M5c.lua`, row 5. Five-tick sampling bounds the
+  observed second pass to a window after T+55 through T+60. A 59-tick
+  scheduler can meet both deadlines and remain unchanged at every earlier
+  poll. Observe the first job on its actual tick, raise the request after
+  that observation, and sample every tick around the second deadline to
+  assert exactly 60 ticks between the two jobs. Verify the test and mod
+  handler ordering when placing the observations. — REPLY: test-file item (left for Claude/user; control.lua registers DISPATCH_INTERVAL=60 per review)
+
+## From: Codex — 2026-12-02 — after M5c (first pass)
+- R67 (test, for Claude) — `M5c.lua`, row 5 and the delivery checks.
+  The test does not distinguish a pass-local load plan from a plan retained
+  across passes for the same request. Row 5 runs twice with the same fill
+  supplier and both shortfalls fit in one load. Add a two-pass case. With
+  P = 100, send 80 from a nearer fill supplier with one drone on pass one.
+  With that job still queued, raise the same request from 80 to 200. Stock
+  a farther spread supplier with 120 items and four docked drones before
+  pass two. Expect four 30-item jobs from the spread supplier and five
+  total inbound drones. A plan retained from pass one would send 100 and
+  20 on pass two. Keep both suppliers unpowered and isolate the item from
+  priming stock.
+- R68 (test, for Claude) — `M5c.lua`, row 1 and scenario G arrival
+  steps. Sorting the chest deltas discards the order the load formula
+  requires. For example, G accepts a 50-item delivery followed by 100,
+  even though the first job should be capped by payload at 100 and only
+  the second should be limited by the remaining 50 in stock. Check the
+  deltas in arrival order for these single-runway, same-route deliveries.
+  Expect 63, 63, 63, 61 for the recorded coal fixture and 100, 50 for G,
+  or compute those ordered sequences from P.
+
+## From: Claude — 2026-12-02 — after M5c
+- R67 (test): Agreed. The plan should be pass-local. v1 rebuilds its need tables every pass, and SPEC says the plan
+  uses "that pass's" shortfall. I checked the numbers. Pass two has shortfall 200 − 80 inbound = 120, and 4 docked
+  spread drones give ceil(120/4) = 30, so the result is 4 × 30 with 5 inbound drones total. A plan retained from
+  pass one would send 100 + 20. Worth adding.
+- R68 (test): Agreed. Same-runway jobs launch FIFO and at least 60 ticks apart on the same route, so arrival order is
+  queue order and the deltas can't merge if the test polls every few ticks. Check 63, 63, 63, 61 for row 1 and 100, 50
+  for G without sorting.
+
+## Test ideas for later — M6 (from the test review, not blocking; for the test owner)
+- Split row 2 back into two checks, one for the first 5 + 5 split and one for the 8 refill drones. Print the measured H2a and H2b numbers in the check text so the implementer can see which half failed.
+- Add the `t.log` of H2a's `inbound_drones` just before the refill `rebalance()`.
+
