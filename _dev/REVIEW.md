@@ -200,3 +200,63 @@ or on_load handler.
   their latest supply delivery.
 
 Recommendation: CHANGES for R75.
+
+## Claude — 2026-12-02 — after M7a
+
+TESTRESULTS 22:31:50 shows `RESULT: M7a PASSED` (244/0/0, all 20 `[M7a]` checks). I read `scripts/gui.lua` in full,
+the control.lua/docking/flights/rebalancing/constants diffs, and `pads.lua` `rotate_pad`, which reads `storage.open`.
+- The SPEC table is matched: the frame name, the five labels with their keys and arguments, the four `slot_button`
+  sprite-buttons with `tags = {wp_drone_slot = i}`, visibility by the pad force's tier, and 10 drones per slot with
+  `sprite = ""` / `number = nil` when empty (`LuaGuiElement.number` accepts nil, which means "show nothing").
+  `dock_now` reuses M3's `dock_drones` before the build. Power and role use the same predicates as the launch gate and
+  the rebalancer, so the panel can't disagree with what the pad actually does.
+- The anchor: I confirmed that `defines.relative_gui_type` in 2.1.25 has only `container_gui` (plus linked and proxy),
+  so the `or` expression resolves to `container_gui`, as SPEC says.
+- Rule 7 holds. `on_gui_opened` and `on_gui_closed` have one registration each, and the refresh rides the existing
+  30-tick handler. There's no on_load code and no upvalue state, and `storage.open` already exists from M0's init. The
+  module only requires modules below it, so there's no require loop.
+- STATUS claims match the code, including the "pad gone, drop the panel" hardening.
+
+Codex's items:
+- R75: Agreed, and it blocks. The API doc for `on_gui_closed` says it is not raised when the GUI closes because the
+  player died, disconnected or became a spectator. Here's what happens after a player dies with a pad open: the pad is
+  still valid, so `refresh` keeps the frame and the entry forever. Because the anchor is a bare `container_gui`, that
+  stale panel then appears next to **every** chest that player opens, showing the old pad's numbers. A later rotation
+  of that pad would also force its GUI open on the player. The fix is in `gui.refresh`: if
+  `player.opened ~= data.entity`, call `destroy(player)` and return. That one check covers death, spectator mode and
+  rotation races. In `gui.update`, delete entries whose `game.get_player` is nil. `rotate_pad` should keep a viewer only
+  if `player.opened == old`.
+- R80: Agreed. I rewrote `role-tooltip` (see the locale note below), so nothing is left for the implementer.
+- R76–R79: rulings below.
+
+My items:
+- R81 (nit, optional) — `scripts/gui.lua`, `build`: add `names = <the four pad entity names>` (from
+  `C.PAD_BY_DIR`) to the frame's `anchor`. `GuiAnchor.names` exists in 2.1.25. Then even a frame that is briefly stale
+  (up to 30 ticks after the R75 fix) can only ever show next to a launch pad, never a wooden chest.
+
+UNSURE answers: STATUS has no new UNSURE items for M7a. U35 and U36 were answered after M6.
+
+Test items (for the test owner; they don't block the implementer):
+- R76: Agreed, and it's worth adding now because it pins R75. The test can kill the character
+  (`t.player.character.die()`) or switch to `defines.controllers.spectator` with a pad open, then assert that no
+  `wp_long_haul_panel` exists and `storage.open` has no entry for that player by the next 30-tick pass. Leave
+  disconnect and rotation to the desktop multiplayer check.
+- R77: Agreed, but low value. Keep a single frame open across a supply pass so the role flips to hub on that same
+  frame. Sampling every tick to pin "30, not 60" isn't worth the harness cost.
+- R78: Partly agreed. Add the tier-2 case: more than 40 drones in the chest, then open the pad and expect 40 docked,
+  the surplus still in the chest, and slot 4 visible holding 10. Also add a second viewer whose panel survives the
+  first viewer closing theirs, since that is per-player state. Skip the cross-force viewer: the game won't open an
+  enemy chest, and the code plainly reads `data.entity.force`.
+- R79: Agreed. Open the destination while the source's loaded job is still queued (unpowered) and expect inbound 1.
+  Then keep that frame open through launch and landing, expecting 1 inbound and then 0 inbound with +1 docked.
+
+Locale: I replaced all 13 M7a placeholders in `locale/en/locale.cfg` with final text, including the R80 fix to
+`role-tooltip`. Keys and argument counts are unchanged. M7b should update `drone-slot-tooltip` when clicking a slot
+starts taking drones.
+
+D4 desktop checks for M7a (user): open a pad and check that the panel sits to the right of the chest GUI and no other
+chest gets the panel. Check that the slot icons are the drone item at normal slot size, that long captions don't
+stretch the frame too wide, and that the numbers tick over while the panel is open. Die or switch to map
+editor/spectator with a pad open, then open a wooden chest: there should be no pad panel after the R75 fix.
+
+VERDICT: CHANGES
