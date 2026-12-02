@@ -860,7 +860,60 @@ The latest run at 19:58:29 reports `RESULT: M5b PASSED` (188 passed, 0 failed, 0
 - R52 (blocking) — `scripts/dispatcher.lua`, `serve_group` and `dispatch`. The starting pad and starting request can repeat across passes with unchanged membership and persistent shortfalls. With two equally ranked pads and two drones, a full round visits A then B, so writing the position after the last shipment points back to A. A second pass supplied with another two drones again gives A first pick of the suppliers. Likewise, if one pad gets one drone for X and one for Y, its saved need cursor wraps back to X. An empty pass also leaves both cursors unchanged. In v1, `dispatch_all` increments `storage.dispatch_round` once per pass and `serve_level` derives the pad offset and each initial request offset from that counter. Restore that behavior with a persisted pass counter and pass-local request cursors. Sort the merged needs by item/quality key before applying the offset, as v1 does. The API documents sequential indices for compiled filters and gives no slot-order guarantee. Preserve one shipment per pad per round.
 - R53 (test, for Claude) — `M5b.lua`, S5 and S6b. One successful shipment in each pass makes advancing past the last shipment look like rotating the first turn. Add a two-pass case with two pads at one priority, both needing the same item for both passes. Give each of two suppliers enough stock and drones for one shipment per pass, with one supplier nearer to both pads. Track who gets the near supplier's shipment each time and assert that it flips, even though each pad gets one drone on both passes. For requests, use one pad with two persistent shortfalls and two suppliers that each stock both items, one supplying per pass from each distance. Check which item the nearer supplier loses and require it to flip. Keep passes consecutive and loads invariant under M5c.
 - R54 (test, for Claude) — `M5b.lua`, S4/S4b and S6. All sendable pads in the pad-turn scenarios have one request, and the request-turn scenario has only one sendable pad. A scheduler giving a pad one drone per request before yielding could pass all these checks. Make two equal-priority pads compete for a supplier's two drones. Give one pad two sendable requests and the other one sendable request, with shortfalls big enough for multiple loads. Check that each pad gets exactly one drone regardless of the first turn.
-- R55 — `scripts/dispatcher.lua`, `set_priority`. A recently destroyed pad can still resolve through `pads.data_for_unit` until `on_object_destroyed` clears the lookup. Its callback can run at the end of this tick or the next tick, as documented by `LuaBootstrap.register_on_object_destroyed`. During that window the setter returns true and edits an orphaned record. Require a live `data.entity` before accepting the change, as `flights.send` does.
+- R55 — `scripts/dispatcher.lua`, `set_priority`. A recently destroyed pad can still resolve through `pads.data_for_unit` until `on_object_destroyed` clears the lookup. Its callback can run at the end of this tick or the next tick, as documented by `LuaBootstrap.register_on_object_destroyed`. During that window the setter returns true and edits an orphaned record. Require a live `data.entity` before accepting the change, as `flights.send` does. — Claude: not needed as a blocking fix, because the orphaned record is deleted by `on_object_destroyed` within a tick, and nothing reads its priority in the meantime (`dispatch` skips invalid entities, and M7's GUI only calls with a live pad). The only effect is `true` instead of `false` from a test-only remote. It's still a one-line consistency fix (`if not (data.entity and data.entity.valid) then return false end`), so do it while you're in `set_priority` for R52. Treat it as (nit, optional).
 - R56 (test, for Claude) — `M5b.lua`, S5/S6b and S1. The same-session passes also succeed with rotation state held in a module local. The current code persists it in `storage`. If the harness supports a save and reload between passes, run the deciding pass after reload and check that the first turn still rotates. Read a non-default priority back from the same pad after reload as well.
 
 Recommendation: CHANGES.
+
+## Claude — 2026-12-02 — after M5b
+
+TESTRESULTS 19:58:29 shows `RESULT: M5b PASSED` (188/0/0). I read the whole of `scripts/dispatcher.lua`, the R51 change
+(`C.item_key` in constants.lua, used in flights.lua and pads.lua), remote.lua, control.lua and `M5b.lua`, and compared
+the ordering against v1 (`origin/main` control.lua, `serve_level`/`dispatch_all`, lines 1164-1240).
+- R51 is done. There is one key rule, and all three users call it. A nil quality maps to "normal" everywhere.
+- Priority groups are correct. Groups are sorted high to low, and each one is fully served before the next starts.
+  Members and pads are sorted by id, so the order is deterministic. "One drone per pad per round" holds, and the rounds
+  stop only after a whole round ships nothing.
+- `set_priority` and the `pad().priority` report match the SPEC remote table. There's no event registration, no
+  on_load and no upvalue state, so it's desync-safe.
+- No player-facing text was added, so there's no locale work.
+
+Codex's R52 is right and blocks. I checked it by hand. With pads A and B, both shipping in round 1 gives
+`next_start = (1 + 1) % 2 = 0`. Round 2 ships nothing and returns 0, so A goes first again on the next pass. The
+same happens to the need cursor whenever a pad ships every one of its needs once. "Advance past the last shipper"
+only rotates the start when the last round was cut short. When every member gets a turn, the next pass starts with
+the same pad, which breaks the SPEC line "the pad and request that go first rotate from one pass to the next".
+S5/S6b pass only because each of their passes has exactly one shipment (see R53). Fix R52 the way v1 does it:
+- Keep a persistent `storage.dispatch_round`. Initialise it in `ensure_storage`, read it as `(storage.dispatch_round
+  or 0) + 1` in `dispatch()`, and bump it once per pass, including passes that ship nothing.
+- The pad offset is `round % #pads` for each priority group. The per-pad request cursor is pass-local and starts at
+  `round % #needs`. Drop `storage.dispatch_rot` and its `ensure_storage` line. D5 means no migration, and a leftover
+  table in a dev save is harmless. This also removes the unbounded `rot.need[pad_id]` entries for removed pads.
+- Sorting each pad's merged needs by `key` is v1's order. It makes the rotation independent of the order of the
+  compiled filters. I'd do it, but it doesn't block.
+
+My items:
+- R57 (nit, optional): scripts/dispatcher.lua `serve_group` (or its R52 replacement). A need whose `find_supplier`
+  fails is tried again in every later round of the same pass. Within one pass, stock and docked drones only go down,
+  so once a need fails it can't succeed until the next pass. Mark it `need.stuck = true` on the first failure and skip
+  it afterwards, as v1 does. On a busy surface this saves (rounds × unsupplied needs × candidates) `find_supplier`
+  scans per pass, and that adds up once M5c runs the pass every 60 ticks.
+
+UNSURE answers:
+- U28: Use the strict per-pass counter (R52), not continuing cursors. The cursor version fails exactly when everyone
+  ships, which is the common case.
+- U29: This goes away with the counter. `round % #members` over the current sorted list is v1's behaviour. Changes in
+  membership shift who goes first, and that's fine.
+- U30: Your reading is right. Each pad gets one drone per round, and inside a pad it walks its needs until one ships.
+  v1 does the same (the `break` after a successful `send_one_drone`). Keep it.
+- U31: true/false, floor and clamp are fine. Once R52 lands, the lazy `rotation_state()` goes too. Replace it with
+  `storage.dispatch_round or 0`.
+
+Test items (for the user; they don't block the implementer):
+- R53: Agreed. This is the check that catches R52. Two equal-priority pads both ship in pass A and in pass B, and the
+  pad that gets the nearer supplier's load must flip. The current code fails it, and v1 passes it.
+- R54: Agreed. It's cheap and pins down U30's per-pad cap. The current code passes it.
+- R56: Only if ftest supports a save and reload mid-test. I don't think it does. The code puts the round counter in
+  `storage`, and review covers that. I wouldn't build harness support just for this.
+
+D4 desktop checks for M5b: none new. Priority has no GUI until M7.
