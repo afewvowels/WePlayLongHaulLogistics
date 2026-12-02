@@ -219,7 +219,7 @@ When there aren't enough drones for every shortfall:
   pad, its requests take turns the same way. The pad and request that go first rotate from one pass to the next.
 - Remote: `set_priority(unit_number, p)`; `pad()` reports `priority`.
 
-### M5c: loads and the automatic pass (issue #15 · part of #6 · `scripts/dispatcher.lua`)
+### M5c: loads and the automatic pass (issue #15 · part of #6 · tests: junior · `scripts/dispatcher.lua`)
 - How much each drone carries depends on the **supplier's** mode:
   - "fill" (`set_fill(unit, true)`): full drones, min(items per drone, shortfall left, stock).
   - "spread" (the default): the shortfall is split over the supplier's docked drones, but a load is never less than
@@ -228,6 +228,24 @@ When there aren't enough drones for every shortfall:
     carries min(load, shortfall left, stock).
 - The dispatch pass runs by itself every 60 ticks (remote `dispatch()` still runs one at once).
 - Remote: `set_fill(unit_number, bool)`; `pad()` reports `fill`.
+
+**Test plan for M5c** (written by the planner; the test-writer builds exactly these). Setup for every scenario:
+research Cargo capacity 1, give each scenario its own item, place its pads far from every other scenario with no
+robot networks, and leave suppliers unpowered so dispatched jobs stay queued on the runway. `P` = items one drone
+carries of that scenario's item: `floor(pad().payload / prototypes.item[item].weight)`, worked out in the test.
+Pick items with P of at least 40. "Dispatch" means calling remote `dispatch()` in the same tick the request is set,
+unless the row says otherwise. Wait for every supplier's drones to dock before its scenario starts.
+
+| # | Rule | Setup | Do | Expect |
+|---|---|---|---|---|
+| 1 | Spread is the default and splits over docked drones | Supplier A: 4 docked drones, 2P of the item. Requester R1 with no stock. | `pad(A).fill` read; R1 requests 2P; dispatch | `pad(A).fill == false`; A has 4 jobs queued, 0 drones docked and 0 of the item left; R1 has 4 inbound drones |
+| 2 | Fill sends full drones | Supplier B: 4 docked drones, 2P. Requester R2. | `set_fill(B, true)`; R2 requests 2P; dispatch | `set_fill` returns without error and `pad(B).fill == true`; B has exactly 2 jobs queued and 2 drones still docked, 0 of the item left; R2 has 2 inbound drones |
+| 3 | A spread load is never under 10% of a full load | Supplier C: 10 docked drones, P of the item. Requester R3. Let `m = floor(P / 10)`. | R3 requests 3m; dispatch | C has exactly 3 jobs queued and 7 drones docked; C holds P - 3m; R3 has 3 inbound drones (an implementation without the minimum would send 10 tiny loads) |
+| 4 | Fill vs spread when the shortfall is less than a full load | Supplier D (fill): 3 docked drones, P. Supplier E (spread): 3 docked drones, P. Requesters R4d and R4e, each next to its own supplier and far from the other pair; D and E stock different items. | R4d requests the D item, R4e the E item, `floor(P / 2)` each; dispatch | D: 1 job queued, 2 drones docked. E: `ceil(floor(P / 2) / 3)` per drone, so 3 jobs queued, 0 docked. Each supplier holds `P - floor(P / 2)` |
+| 5 | The pass runs by itself every 60 ticks | Supplier F: 1 docked drone, P. Requester R5. | R5 requests `floor(P / 2)`; do NOT call `dispatch()` | Same tick: F has 0 jobs queued. Within 70 ticks (poll every 5): F has 1 job queued, R5 has 1 inbound drone |
+
+That's about 15 checks. Rows 1-4 check job and drone counts, not per-drone cargo (the remote interface doesn't
+show it); the totals and counts together tell spread and fill apart.
 
 ### M6: rebalancing (issue #7 · `scripts/rebalancing.lua`)
 Every 300 ticks: pads that aren't hubs keep 2 drones and send the rest, empty, to the nearest hubs with free slots

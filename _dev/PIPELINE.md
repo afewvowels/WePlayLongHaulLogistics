@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-02 20:11
+**Updated:** 2026-12-02 20:55
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -15,14 +15,40 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M3 drone slots and research tiers (issue #4 | done | 1 | 2 | 0 | RESULT: M3 PASSED |
 | M4 flights (issue #5 · `scripts/flights.lua | done | 1 | 2 | 0 | RESULT: M4 PASSED |
 | M5a shortfalls and suppliers (issue #13 · pa | done | 1 | 2 | 0 | RESULT: M5a PASSED |
-| M5b priorities and taking turns (issue #14 · | review | 1 | 2 | 0 | RESULT: M5b PASSED |
-| M5c loads and the automatic pass (issue #15  | implement | 0 | 0 | 0 |  |
+| M5b priorities and taking turns (issue #14 · | done | 1 | 2 | 0 | RESULT: M5b PASSED |
+| M5c loads and the automatic pass (issue #15  | review_test | 0 | 0 | 0 |  |
 | M6 rebalancing (issue #7 · `scripts/rebalan | implement | 0 | 0 | 0 |  |
 | M7 pad panel (issue #8 · `scripts/gui.lua`) | implement | 0 | 0 | 0 |  |
 | M8 circuit network (issue #9 · `scripts/cir | implement | 0 | 0 | 0 |  |
 | M9 blueprints, settings paste, polish (issu | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-02 20:55  M5c: claude reviews the new test
+- 2026-12-02 20:54  M5c: test validation passed
+- 2026-12-02 20:53  M5c: test-writer (codex) attempt 4
+- 2026-12-02 20:53  M5c: test-writer used 3 tries - escalating to codex
+- 2026-12-02 20:53  M5c: test review: CHANGES
+- 2026-12-02 20:52  M5c: claude reviews the new test (final say)
+- 2026-12-02 20:52  M5c: codex first pass recommends CHANGES
+- 2026-12-02 20:52  M5c: codex reviews the new test (first pass)
+- 2026-12-02 20:52  M5c: test validation passed
+- 2026-12-02 20:41  M5c: test-writer (junior) attempt 3
+- 2026-12-02 20:41  M5c: test review: CHANGES
+- 2026-12-02 20:40  M5c: claude reviews the new test (final say)
+- 2026-12-02 20:40  M5c: codex first pass recommends CHANGES
+- 2026-12-02 20:40  M5c: codex reviews the new test (first pass)
+- 2026-12-02 20:40  M5c: test validation passed
+- 2026-12-02 20:30  M5c: test-writer (junior) attempt 2
+- 2026-12-02 20:30  M5c: test review: CHANGES
+- 2026-12-02 20:29  M5c: claude reviews the new test (final say)
+- 2026-12-02 20:29  M5c: codex first pass recommends CHANGES
+- 2026-12-02 20:29  M5c: codex reviews the new test (first pass)
+- 2026-12-02 20:29  M5c: test validation passed
+- 2026-12-02 20:16  M5c: test-writer (junior) attempt 1
+- 2026-12-02 20:16  M5c: the test has no [M5c] checks yet - the test-writer goes first
+- 2026-12-02 20:16  run started (M0 to M5c)
+- 2026-12-02 20:13  finished the requested range (M0 to M5b)
+- 2026-12-02 20:12  M5b: VERDICT APPROVED
 - 2026-12-02 20:11  M5b: codex first pass recommends APPROVED
 - 2026-12-02 20:10  M5b: review round 2 by codex then claude
 - 2026-12-02 20:10  M5b: junior exited 0; orchestrator ftest -> RESULT: M5b PASSED
@@ -77,29 +103,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 18:26  M5a: test review: CHANGES
 - 2026-12-02 18:25  M5a: claude reviews the new test (final say)
 - 2026-12-02 18:25  M5a: codex first pass recommends CHANGES
-- 2026-12-02 18:25  M5a: codex reviews the new test (first pass)
-- 2026-12-02 18:24  M5a: test validation passed
-- 2026-12-02 17:54  M5a: test-writer (junior) attempt 3
-- 2026-12-02 17:54  M5a: test review: CHANGES
-- 2026-12-02 17:53  M5a: claude reviews the new test (final say)
-- 2026-12-02 17:53  M5a: codex first pass recommends CHANGES
-- 2026-12-02 17:53  M5a: codex reviews the new test (first pass)
-- 2026-12-02 17:53  M5a: test validation passed
-- 2026-12-02 17:53  M5a: LANE: test_writer changed `/home/user/projects/factorio-test/tests/WePlayLongHaulLogistics_test.lua` - restored it (tests and WORKFLOW are read only)
-- 2026-12-02 17:38  M5a: test-writer (junior) attempt 2
-- 2026-12-02 17:37  M5a: test review: CHANGES
-- 2026-12-02 17:37  M5a: LANE: test_reviewer changed `/home/user/projects/factorio-test/tests/WePlayLongHaulLogistics_test.lua` - restored it (tests and WORKFLOW are read only)
-- 2026-12-02 17:36  M5a: claude reviews the new test (final say)
-- 2026-12-02 17:36  M5a: codex first pass recommends CHANGES
-- 2026-12-02 17:35  M5a: codex reviews the new test (first pass)
-- 2026-12-02 17:35  run started (M0 to M5a)
-- 2026-12-02 17:35  M5a: (by hand) try 1's test goes back to review: Codex first pass, then Claude decides
-- 2026-12-02 17:24  M5a: test-writer (junior) attempt 2
-- 2026-12-02 17:24  M5a: test review: CHANGES
-- 2026-12-02 17:24  M5a: codex reviews the new test
-- 2026-12-02 17:24  M5a: test validation passed
-- 2026-12-02 17:24  M5a: LANE: test_writer changed `/home/user/projects/factorio-test/tests/WePlayLongHaulLogistics_test.lua` - restored it (tests and WORKFLOW are read only)
-- 2026-12-02 17:24  M5a: LANE: test_writer changed `_dev/TESTRESULTS.md`, which isn't theirs to edit - restored it
-- 2026-12-02 17:04  M5a: test-writer (junior) attempt 1
-- 2026-12-02 17:04  M5a: the test has no [M5a] checks yet - the test-writer goes first
-- 2026-12-02 17:04  run started (M0 to M5a)
