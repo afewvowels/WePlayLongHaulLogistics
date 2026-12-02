@@ -999,3 +999,52 @@ R53 and R54 remain open for the test owner.
   back for the restocked pass, as required by the per-pass rotation in R52.
 
 Recommendation: APPROVED.
+
+## Claude — 2026-12-02 — after M5b
+
+TESTRESULTS 20:10:42 shows `RESULT: M5b PASSED` (188/0/0). I re-read `scripts/dispatcher.lua` in full, the
+control.lua/remote.lua diffs, and compared `serve_group`/`dispatch` line by line against v1 `serve_level`/`dispatch_all`
+(`origin/main` control.lua 1164-1240).
+- R52 is done, and it's a faithful port. `storage.dispatch_round` is bumped once per pass (empty passes too) and is
+  initialised in `ensure_storage`. The pad offset is `round % #members`, and the request cursor is pass-local and
+  starts at `round % #needs`. Needs are sorted by key. The `break` on success keeps one drone per pad per round.
+  `dispatch_rot` and `rotation_state` are gone. The only match left is the comment in control.lua.
+- R55 is done. It's the same live-entity guard as `flights.send`.
+- R57 is done. `need.stuck` lives on the pass-local need tables, so the next pass retries.
+- Priority lives on the pad record, so it survives rotation (same id). `pad()` reads `data.priority or
+  C.DEFAULT_PRIORITY`. `set_priority` clamps ±inf correctly via floor + clamp. There's no on_load, no upvalue state and
+  no new event registration, so it's desync-safe. The only new storage field is a number.
+- No player-facing text was added, so there's no locale work.
+- I agree with Codex's first pass. It has no implementer items, so nothing needs a `— Claude: not needed` note.
+
+My items:
+- R61 (nit, optional): scripts/dispatcher.lua `dispatch` / `request_lookup`. Each pad's compiled filters are read
+  twice per pass. `dispatch` calls `requested_items` to build needs, and `request_lookup` calls it again for any
+  candidate supplier that holds the item. While building the merged needs in `dispatch`, also fill
+  `pass.lookup[data.id]` (one `true` per merged key, drone filters already skipped). Then `request_lookup` only falls
+  back to `requested_items` on a cache miss. This is a small saving once M5c runs the pass every 60 ticks, and it gives
+  identical results. While you're there, the second `table.sort(members, ...)` is redundant, because members are
+  appended in `pads_on_surface` order, which is already sorted by id. Harmless, so remove it or leave it.
+
+UNSURE answers:
+- U32: Keep the single global counter. It's v1 parity. Every group and surface in one pass sees the same round, so the
+  rotation is fair within each group. A surface whose passes coincide with other surfaces' traffic just advances by
+  more than one sometimes. With two members, a +2 jump repeats the starter, but only when two passes run back to back
+  with no other change. It doesn't add up to systematic unfairness, and M5c's automatic pass bumps once per 60 ticks
+  for all surfaces at once anyway.
+
+Test items (for the user; they don't block the implementer):
+- R53, R54: still not in `M5b.lua`. My earlier rulings stand. R53 is the check that really proves R52, and the current
+  code should pass both.
+- R58: Agreed. One pass covers both failure modes (a pad's turn wasted on an unsuppliable request, and lower
+  priorities blocked by an unfillable higher one). Put the unavailable item's key first in sort order (for example
+  "copper-cable" vs "iron-plate") and run it on a pass where `round % 2` makes it the starting request. Or just run
+  two passes with restocking. The current code passes it (`stuck` + continue to the next need).
+- R59: Agreed, but it's low value. Priority is read fresh from `data.priority` on every pass, and there's no cache to
+  go stale. Add it only if it fits next to S7 cheaply.
+- R60: Agreed. It pins down "bump on empty passes too" (v1 parity, and the M5c automatic pass will run many empty
+  passes). The expectation is right: with two members, three consecutive passes give the original starter on the third.
+
+D4 desktop checks for M5b: none new. Priority has no GUI until M7.
+
+VERDICT: APPROVED
