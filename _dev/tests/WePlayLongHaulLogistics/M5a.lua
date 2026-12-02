@@ -39,6 +39,8 @@ local IT = {
   s12 = "solid-fuel",         -- section 2: running out of suppliers mid-request
   s12p = "pipe",              -- section 1: a second request served in the same pass
   s13 = "uranium-238",        -- payload cap: 50 kg each, so one drone carries far less than asked
+  s15 = "stone-brick",        -- requests add up across active sections and multipliers (R43)
+  s16 = "iron-ore",           -- one supplier sends one drone per load in a single pass (R42)
 }
 
 -- Scenario layouts. Pads are >= 12 tiles apart; a roboport's logistics radius is 25 tiles, so every
@@ -64,6 +66,8 @@ local POS = {
   r12 = { 55, -10 }, s12s = { 70, -15 }, s12p = { 40, 5 },
   r13 = { -80, 90 }, s13 = { -60, 75 },
   ox = { -75, -80 },  -- same spot 5 tiles from r1, but on ANOTHER surface
+  r15 = { -50, 30 }, s15 = { -50, -5 },   -- added after review (R43): no network, >= 31 tiles from roboports
+  r16 = { -45, -55 }, s16 = { -45, -40 }, -- added after review (R42): no network
 }
 local ROBO = { rp6 = { 16, 85 }, ch6 = { 16, 81 }, rp7 = { 81, 62 }, rp8 = { -12, -20 },
                rp9 = { 0, 35 }, ch9 = { 4, 38 } }
@@ -71,7 +75,7 @@ local PADS = {
   "r1", "sa", "sb", "r2", "s2s", "r3", "s3s", "r4", "s4a", "s4b",
   "r5", "s5a", "s5b", "r6", "s6s", "r7", "s7b", "s7c", "r8", "s8a", "s8b",
   "r9", "s9a", "s9b", "r10", "a10", "b10", "c10", "r11", "s11a", "s11b", "s11c",
-  "r12", "s12s", "s12p", "r13", "s13", "ox",
+  "r12", "s12s", "s12p", "r13", "s13", "ox", "r15", "s15", "r16", "s16",
 }
 
 -- What goes into each pad's chest at placement.
@@ -105,6 +109,9 @@ local GIVE = {
   s11c = { { IT.s11, 100 }, { DRONE, 1 } },
   s12s = { { IT.s12, 30 }, { DRONE, 1 } },
   s12p = { { IT.s12p, 100 }, { DRONE, 1 } },
+  r15 = { { IT.s15, 10 } },
+  s15 = { { IT.s15, 200 }, { DRONE, 1 } },
+  s16 = { { DRONE, 2 } },               -- its iron ore comes later, against the real payload (S16's step)
   -- s13 gets ipd + 10 of the heavy item later, against its real payload (see its step).
 }
 -- Drones that must be DOCKED (not lying in the chest) before dispatching. s4b is not listed (it
@@ -114,7 +121,7 @@ local DOCK = {
   sa = 1, sb = 1, ox = 1, s2s = 1, s3s = 1, s4a = 1,
   s5a = 1, s5b = 1, s6s = 1, s7b = 1, s7c = 1,
   s8a = 1, s8b = 1, s9a = 1, s9b = 1, a10 = 1, c10 = 1,
-  s11a = 1, s11b = 1, s11c = 1, s12s = 1, s12p = 1,
+  s11a = 1, s11b = 1, s11c = 1, s12s = 1, s12p = 1, s15 = 1, s16 = 2,
 }
 
 local fp, fu = {}, {}   -- entities and unit numbers by key
@@ -122,6 +129,8 @@ local other = nil       -- the second surface
 local sent5 = {}        -- one-shot guard for the S5 send()
 local ipd13 = nil       -- items one drone carries of S13's heavy item, from the real payload
 local stocked13 = false
+local ipd16 = nil       -- items one drone carries of S16's iron ore
+local stocked16 = false
 
 local function pad(t, k) return C.pad(t, fu[k]) end
 local function inv(t, k, item) return C.inv_count(fp[k], item) end
@@ -333,19 +342,22 @@ end)
 steps.add("fly 60 plastic to r5 with send()", 600, function(t)
   C.set_power(t, fp.s5a, 2000000)
   if not sent5.queued then
-    C.call(t, "send", fu.s5a, fu.r5, IT.s5, 60)
+    sent5.base = flights(t) or 0       -- flights already in the air, so an unrelated one can't count (R44)
+    t.equal(C.call(t, "send", fu.s5a, fu.r5, IT.s5, 60), true, "send() accepts S5's 60-plastic delivery")
     sent5.queued = true
     return false
   end
-  -- done only once the job has taken off: runway clear and the drone airborne (no landing escape)
+  -- done only once THIS job has taken off: runway clear and one more drone in the air (no landing escape)
   local s5a = pad(t, "s5a")
-  return s5a and s5a.queue == 0 and (flights(t) or 0) >= 1
+  return s5a and s5a.queue == 0 and (flights(t) or 0) >= sent5.base + 1
 end)
 
 steps.add("cargo already flying to the pad counts against the shortfall", 60, function(t)
   C.set_power(t, fp.s5b, 0)
-  t.check((flights(t) or 0) >= 1 and inv(t, "r5", IT.s5) == 0,
-    "before the pass, 60 plastic are genuinely in the air to r5 with nothing landed yet")
+  local r5 = pad(t, "r5")
+  t.check((flights(t) or 0) >= (sent5.base or 0) + 1 and inv(t, "r5", IT.s5) == 0
+    and r5 and r5.inbound_drones == 1,
+    "before the pass, S5's own drone is in the air to r5 (one inbound, nothing landed yet)")
   C.request(fp.r5, { [IT.s5] = 100 })
   dispatch(t)
   t.equal(inv(t, "s5b", IT.s5), 60, "with 60 already inbound, dispatch ships only the remaining 40 (100 - 60)")
@@ -481,6 +493,54 @@ steps.add("one drone never carries more than its payload allows", 60, function(t
     "capped at items per drone: r13 asks for " .. tostring(ipd13 + 1) .. " uranium-238, the supplier holds "
     .. tostring(ipd13 + 10) .. ", and exactly one drone load of " .. tostring(ipd13)
     .. " is taken out (stock " .. tostring(ipd13 + 10) .. " -> 10), one job queued, one drone inbound")
+  return true
+end)
+
+-- ---------------------------------------------------------------- S15 (added after review, R43)
+steps.add("requests add up across active sections and multipliers; inactive sections don't count", 60, function(t)
+  C.set_power(t, fp.s15, 0)
+  local sections = fp.r15.get_logistic_sections()
+  local first = sections.get_section(1) or sections.add_section()
+  first.set_slot(1, { value = IT.s15, min = 30 })
+  local doubled = sections.add_section()
+  doubled.set_slot(1, { value = IT.s15, min = 20 })
+  doubled.multiplier = 2
+  local off = sections.add_section()
+  off.set_slot(1, { value = IT.s15, min = 500 })
+  off.active = false
+  dispatch(t)
+  t.equal(inv(t, "s15", IT.s15), 140,
+    "r15 asks for 30 + 2 x 20 = 70 stone bricks across two active sections (an inactive third section asks "
+    .. "for 500 and doesn't count) and already holds 10: exactly 60 ship (200 -> 140)")
+  return true
+end)
+
+-- ---------------------------------------------------------------- S16 (added after review, R42)
+steps.add("s16 docks two drones and holds two drone loads of iron ore plus 5", 200, function(t)
+  local p = pad(t, "s16")
+  local w = prototypes.item[IT.s16].weight
+  if p and p.payload and w and w > 0 and not ipd16 then
+    ipd16 = math.max(1, math.floor(p.payload / w))
+    t.log("iron-ore weighs " .. tostring(w) .. " g -> one drone carries " .. tostring(ipd16))
+  end
+  if not ipd16 then return false end
+  if not stocked16 then
+    put(fp.s16, IT.s16, 2 * ipd16 + 5)
+    stocked16 = true
+  end
+  return p.drones == 2 and inv(t, "s16", IT.s16) == 2 * ipd16 + 5
+end)
+
+steps.add("one supplier sends a drone per load in a single pass", 60, function(t)
+  C.set_power(t, fp.s16, 0)
+  C.request(fp.r16, { [IT.s16] = 2 * ipd16 })
+  dispatch(t)
+  local s16, r16 = pad(t, "s16"), pad(t, "r16")
+  t.check(s16 and s16.queue == 2 and s16.drones == 0 and inv(t, "s16", IT.s16) == 5
+    and r16 and r16.inbound_drones == 2,
+    "r16 asks for exactly two drone loads (" .. tostring(2 * ipd16) .. " iron ore) and the only supplier has "
+    .. "two docked drones: one pass queues two jobs of " .. tostring(ipd16) .. ", leaves 5 behind, and r16 "
+    .. "counts two inbound drones")
   return true
 end)
 

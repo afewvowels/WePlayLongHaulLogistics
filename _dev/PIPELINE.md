@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-02 18:48
+**Updated:** 2026-12-02 19:47
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -14,8 +14,8 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M2 building, removing, rotating (issue #3 · | done | 1 | 2 | 0 | RESULT: M2 PASSED |
 | M3 drone slots and research tiers (issue #4 | done | 1 | 2 | 0 | RESULT: M3 PASSED |
 | M4 flights (issue #5 · `scripts/flights.lua | done | 1 | 2 | 0 | RESULT: M4 PASSED |
-| M5a shortfalls and suppliers (issue #13 · pa | review | 1 | 2 | 0 | RESULT: M5a PASSED |
-| M5b priorities and taking turns (issue #14 · | implement | 0 | 0 | 0 |  |
+| M5a shortfalls and suppliers (issue #13 · pa | done | 1 | 2 | 0 | RESULT: M5a PASSED |
+| M5b priorities and taking turns (issue #14 · | review_test | 0 | 0 | 0 |  |
 | M5c loads and the automatic pass (issue #15  | implement | 0 | 0 | 0 |  |
 | M6 rebalancing (issue #7 · `scripts/rebalan | implement | 0 | 0 | 0 |  |
 | M7 pad panel (issue #8 · `scripts/gui.lua`) | implement | 0 | 0 | 0 |  |
@@ -23,6 +23,32 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M9 blueprints, settings paste, polish (issu | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-02 19:47  M5b: claude reviews the new test
+- 2026-12-02 19:47  M5b: test validation passed
+- 2026-12-02 19:46  M5b: test-writer (codex) attempt 4
+- 2026-12-02 19:45  M5b: test-writer used 3 tries - escalating to codex
+- 2026-12-02 19:45  M5b: test review: CHANGES
+- 2026-12-02 19:44  M5b: claude reviews the new test (final say)
+- 2026-12-02 19:44  M5b: codex first pass recommends CHANGES
+- 2026-12-02 19:44  M5b: codex reviews the new test (first pass)
+- 2026-12-02 19:44  M5b: test validation passed
+- 2026-12-02 19:39  M5b: test-writer (junior) attempt 3
+- 2026-12-02 19:39  M5b: test review: CHANGES
+- 2026-12-02 19:38  M5b: claude reviews the new test (final say)
+- 2026-12-02 19:38  M5b: codex first pass recommends CHANGES
+- 2026-12-02 19:37  M5b: codex reviews the new test (first pass)
+- 2026-12-02 19:37  M5b: test validation passed
+- 2026-12-02 19:19  M5b: test-writer (junior) attempt 2
+- 2026-12-02 19:19  M5b: test review: CHANGES
+- 2026-12-02 19:18  M5b: claude reviews the new test (final say)
+- 2026-12-02 19:18  M5b: codex first pass recommends CHANGES
+- 2026-12-02 19:17  M5b: codex reviews the new test (first pass)
+- 2026-12-02 19:17  M5b: test validation passed
+- 2026-12-02 18:56  M5b: test-writer (junior) attempt 1
+- 2026-12-02 18:55  M5b: the test has no [M5b] checks yet - the test-writer goes first
+- 2026-12-02 18:55  run started (M0 to M5b)
+- 2026-12-02 18:50  finished the requested range (M0 to M5a)
+- 2026-12-02 18:49  M5a: VERDICT APPROVED
 - 2026-12-02 18:48  M5a: codex first pass recommends APPROVED
 - 2026-12-02 18:47  M5a: review round 2 by codex then claude
 - 2026-12-02 18:47  M5a: junior exited 0; orchestrator ftest -> RESULT: M5a PASSED
@@ -77,29 +103,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 15:49  M5: the test has no [M5] checks yet - the test-writer goes first
 - 2026-12-02 15:49  run started (M0 to M5)
 - 2026-12-02 15:36  finished the requested range (M0 to M4)
-- 2026-12-02 15:35  M4: VERDICT APPROVED
-- 2026-12-02 15:34  M4: codex first pass recommends CHANGES
-- 2026-12-02 15:33  M4: review round 2 by codex then claude
-- 2026-12-02 15:33  M4: junior exited 0; orchestrator ftest -> RESULT: M4 PASSED
-- 2026-12-02 15:16  M4: junior attempt 1/5 (fixing review items)
-- 2026-12-02 15:16  M4: VERDICT CHANGES
-- 2026-12-02 15:13  M4: codex first pass recommends CHANGES
-- 2026-12-02 15:11  M4: review round 1 by codex then claude
-- 2026-12-02 15:11  M4: junior exited 0; orchestrator ftest -> RESULT: M4 PASSED
-- 2026-12-02 14:59  M4: junior attempt 1/5
-- 2026-12-02 14:59  run started (M0 to M4)
-- 2026-12-02 14:53  finished the requested range (M0 to M3)
-- 2026-12-02 14:53  M3: VERDICT APPROVED
-- 2026-12-02 14:52  M3: review round 2 by claude
-- 2026-12-02 14:52  M3: junior exited 0; orchestrator ftest -> RESULT: M3 PASSED
-- 2026-12-02 14:48  M3: junior attempt 1/5 (fixing review items)
-- 2026-12-02 14:48  M3: VERDICT CHANGES
-- 2026-12-02 14:47  M3: review round 1 by claude
-- 2026-12-02 14:47  M3: junior exited 0; orchestrator ftest -> RESULT: M3 PASSED
-- 2026-12-02 14:41  M3: junior attempt 1/5
-- 2026-12-02 14:41  M2: VERDICT APPROVED
-- 2026-12-02 14:39  M2: review round 2 by claude
-- 2026-12-02 14:39  M2: junior exited 0; orchestrator ftest -> RESULT: M2 PASSED
-- 2026-12-02 14:29  M2: junior attempt 1/5 (fixing review items)
-- 2026-12-02 14:29  M2: VERDICT CHANGES
-- 2026-12-02 14:26  M2: review round 1 by claude
