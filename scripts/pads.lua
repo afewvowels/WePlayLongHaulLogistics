@@ -438,7 +438,7 @@ function pads.on_rotate(event, reverse)
   -- marked pad would silently drop the order and redirect its robots.
   if data and selected.force == player.force and not selected.to_be_deconstructed() then
     rotate_pad(data, reverse)
-    return data.id -- control.lua re-plans inbound flights after the new direction (R31)
+    return data.id -- (D6/R38: inbound flights are deliberately NOT re-planned here)
   end
 end
 

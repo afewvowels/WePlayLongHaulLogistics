@@ -6,6 +6,7 @@ local C = require("scripts.constants")
 local pads = require("scripts.pads")
 local docking = require("scripts.docking")
 local flights = require("scripts.flights")
+local dispatcher = require("scripts.dispatcher")
 
 local M = {}
 
@@ -42,7 +43,9 @@ function M.register()
     -- M4 (SPEC remote table): queue one delivery; number of drones in the air.
     send = flights.send,
     flights = flights.count_in_air,
-    -- M5 adds dispatch/set_priority/set_fill, M6 rebalance.
+    -- M5a (SPEC remote table): run one dispatch pass right now.
+    dispatch = dispatcher.dispatch,
+    -- M5b/M5c add set_priority/set_fill, M6 rebalance.
   })
 end
 

@@ -518,13 +518,16 @@ I did not run Factorio for this review. Event registration remains centralized i
   with A held at 0 J. Assert that exactly the C-bound cargo and drone are refunded,
   A still has one job waiting, B retains its one inbound reservation, and the
   surviving job launches and delivers when powered. The existing one-job test
-  cannot catch cancellation blocked behind a live job.
+  cannot catch cancellation blocked behind a live job. — REPLY: test-file item
+  (tests are read-only for the implementer, WORKFLOW ownership table); left with the
+  reviewer/user along with Claude's note that it is not needed as written.
 - R36 (test, for Claude). `WePlayLongHaulLogistics_test.lua`, M3 destruction check
   and M4 removal steps. M3 checks spill from a pad with docked drones. M4 only
   removes destinations. Add a queued-origin removal case for mining and one for
   death. Check recovery of the queued cargo and drone alongside any docked drones,
   and ensure the live destination's inbound count falls exactly once. The recorded
-  script-destruction probe covers reservation cleanup on a different event path.
+  script-destruction probe covers reservation cleanup on a different event path. — REPLY:
+  test-file item (read-only for the implementer); left with the reviewer/user.
 
 ## Claude — 2026-12-02 — after M4
 
@@ -580,11 +583,15 @@ airborne, load, and both finish.
 - R37 (nit, optional): scripts/flights.lua `launch_next`, the `if not (dest and dest.entity and dest.entity.valid)`
   branch. `process_launches` now drains dead-destination jobs right before it calls `launch_next`, in the same tick,
   so this branch can't run anymore. Either delete it, or keep it and add a one-line comment saying it's only a
-  safety net. Don't change behaviour.
+  safety net. Don't change behaviour. — DONE (M5a) (branch kept, comment added in `launch_next` saying it is a
+  safety net for future callers; no behaviour change)
 
 ## The user — 2026-12-02 — decision after M4
 
 - R38 (from D6, blocking, fix at the start of M5a): rotating a pad must not re-plan drones that are already inbound
   (D6, which overrides R31). Remove the two `flights.repath_to(id)` calls from control.lua's rotate handlers, and delete
   `flights.repath_to` if nothing else uses it. `pads.on_rotate` may keep returning the pad id. Arrival is looked up by pad
-  id, so inbound drones still land at the rotated pad, along their old approach.
+  id, so inbound drones still land at the rotated pad, along their old approach. — DONE (M5a) (both calls removed from
+  control.lua's rotate registrations; `flights.repath_to` deleted — grep confirmed no other users; `pads.on_rotate`
+  still returns the pad id, its R31 comment rewritten to D6; the STATUS D4 desktop note for R31 is reversed to match:
+  an inbound drone pressed R at must land along its OLD approach)

@@ -228,6 +228,9 @@ local function launch_next(data)
   local job = table.remove(data.queue, 1)
   if not job then return false end
   local dest = storage.pads[job.dest_id]
+  -- R37: safety net only — process_launches drains dead-destination head jobs before
+  -- it calls this, so today this branch cannot run. Kept in case a future caller
+  -- launches straight from a queue (behaviour unchanged).
   if not (dest and dest.entity and dest.entity.valid) then
     refund_job(data, job)
     return false
@@ -339,25 +342,6 @@ local function reroute(f)
   if f.r_map and f.r_map.valid then f.r_map.color = C.COLOR.reroute end
 end
 
--- R31: a pad rotated while drones are inbound had their approach planned with its old
--- direction, so they would land across the new runway. Re-plan those approaches (no
--- from_pad, same as a reroute; the pad stays in place, only data.direction changed).
--- pads.lua can't require flights (SPEC module order), so control.lua's rotate handler
--- calls this after a successful rotation.
-function flights.repath_to(pad_id)
-  local dest = storage.pads[pad_id]
-  if not (dest and dest.entity and dest.entity.valid) then return end
-  local c = read_cfg()
-  for _, f in pairs(storage.flights) do
-    if f.dest_id == pad_id then
-      Flight.fly_to_pad(f, dest.entity.position, Flight.dir_vector(dest.direction), {
-        straight = not c.fancy,
-        last_turn = c.traffic and TRAFFIC_TURN or nil,
-      })
-    end
-  end
-end
-
 -- Stepping all flights -----------------------------------------------------------------------
 
 local function update_flights(tick)
@@ -441,6 +425,29 @@ end
 
 -- Remote interface backing (scripts/remote.lua) -----------------------------------------------
 
+-- Shared delivery primitive (M4's send, M5's dispatcher). Takes `count` of an item out
+-- of the origin's chest and one of its docked drones, queues a delivery job on the
+-- origin's runway, and pre-counts the drone and the cargo inbound at the destination
+-- (v1 counted at queue time, R24 — that is what keeps `free_room` honest and lets the
+-- dispatcher subtract in-flight cargo). `quality` nil means normal. Callers check the
+-- pads themselves: both data entries must have valid entities on the same surface.
+-- Returns the number of items actually taken out; a partial removal is put straight
+-- back and reads as 0 (nothing taken, nothing queued).
+function flights.queue_delivery(origin, dest, name, quality, count)
+  local inv = origin.entity.get_inventory(defines.inventory.chest)
+  local removed = inv.remove({ name = name, quality = quality, count = count })
+  if removed < count then
+    if removed > 0 then inv.insert({ name = name, quality = quality, count = removed }) end
+    return 0
+  end
+  origin.drones = origin.drones - 1
+  queue_job(origin, { dest_id = dest.id, cargo = { name = name, quality = quality, count = count }, kind = "delivery" })
+  local key = item_key(name, quality)
+  dest.inbound[key] = (dest.inbound[key] or 0) + count
+  dest.inbound_drones = dest.inbound_drones + 1
+  return removed
+end
+
 -- SPEC M4: queue one delivery, taking the cargo out of the origin's inventory and one
 -- docked drone. true, or false if it can't. The payload formula is the dispatcher's
 -- (M5) business: an explicit send ships what it's asked to, on one drone.
@@ -467,17 +474,7 @@ function flights.send(from_unit, to_unit, item_name, count)
   if origin.drones < 1 then return false end
   local inv = origin.entity.get_inventory(defines.inventory.chest)
   if not inv or inv.get_item_count(item_name) < count then return false end
-  local removed = inv.remove({ name = item_name, count = count })
-  if removed < count then
-    if removed > 0 then inv.insert({ name = item_name, count = removed }) end
-    return false
-  end
-  origin.drones = origin.drones - 1
-  queue_job(origin, { dest_id = dest.id, cargo = { name = item_name, count = count }, kind = "delivery" })
-  local key = item_key(item_name, nil)
-  dest.inbound[key] = (dest.inbound[key] or 0) + count
-  dest.inbound_drones = dest.inbound_drones + 1
-  return true
+  return flights.queue_delivery(origin, dest, item_name, nil, count) > 0
 end
 
 -- Drones in the air (runway-queued jobs don't count).

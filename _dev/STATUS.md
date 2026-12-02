@@ -12,7 +12,7 @@ Started: 2026-12-02
 | M2 | #3 | done (attempt 2: review fixes R6–R10, run 1) | `RESULT: M2 PASSED` (pass=92 fail=0 pending=11) |
 | M3 | #4 | done (attempt 2: review fixes R13–R15, run 1) | `RESULT: M3 PASSED` (pass=103 fail=0 pending=0) |
 | M4 | #5 | done (attempt 2: review fixes R19, R21-surface, R22, R23 + nits R29-R31) | `RESULT: M4 PASSED` (pass=128 fail=0 pending=0) |
-| M5a | #13 | not started | |
+| M5a | #13 | done (attempt 1, run 1; R38/R37 fixed first) | `RESULT: M5a PASSED` (pass=168 fail=0 pending=0) |
 | M5b | #14 | not started | |
 | M5c | #15 | not started | |
 | M6 | #7 | not started | |
@@ -22,6 +22,75 @@ Started: 2026-12-02
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M5a (2026-12-02, attempt 1)
+Open review items first: R38 (blocking, D6) — removed both `flights.repath_to(id)`
+calls from control.lua's rotate registrations and deleted `flights.repath_to`
+(grep: no other users); `pads.on_rotate` keeps returning the pad id, its comment now
+cites D6. D4 desktop note for R31 REVERSES: a drone flying to a pad, R pressed while
+it is inbound — it must land along its OLD approach (across the new runway is fine).
+R37 (nit) — kept the dead-destination branch in `launch_next` with a "safety net only"
+comment, no behaviour change. R35/R36 are test-file items: marked `— REPLY`.
+Files touched: `scripts/dispatcher.lua` (new), `scripts/flights.lua`,
+`scripts/remote.lua`, `control.lua`, `scripts/pads.lua` (one comment), REVIEW.md
+markers, this file. No locale keys (dispatch prints nothing), no data/settings,
+no new event registrations (rule 7 holds: only remote `dispatch()` runs a pass; the
+automatic 60-tick pass is M5c).
+
+- `scripts/dispatcher.lua` (new, the M5a module): one dispatch pass, ported from v1's
+  dispatcher sections (main branch, `dispatch_all` 1190ff), cut to M5a scope.
+  - `requested_items(entity)` reads the requester point's COMPILED filters
+    (`point.filters`, CompiledLogisticFilter: engine folds section multiplier into
+    `count`, inactive sections excluded) and skips `wp-long-haul-drone` (S4: a drone
+    request set the same tick the pass runs is still in the sections — M3 strips it
+    on its own 30-tick pass — and the dispatcher ignores it by name).
+  - Shortfall per (pad, item, quality): request − held in pad − `data.inbound[key]`
+    (cargo counted at QUEUE time, R24 — so unpowered runway jobs count too, S5, S11)
+    − own robot network holdings outside the pad (`network.get_item_count(item)` −
+    pad inventory, each subtracted once, S6/S7); ≤ 0 → nothing (S3).
+  - Supplier (`find_supplier`): nearest other same-surface pad with `drones > 0` and
+    stock, skipping pads on the requester's logistic network (`net == requester_net`;
+    a pad with no network always qualifies, S1's off-surface twin is out because
+    candidates are grouped per surface). Top-up rule (`stock_of`, v1 1:1): a pad that
+    itself requests the item only supplies if its own network holds some outside the
+    pad (S8 skip, S9 allow).
+  - Sending (`send_one_drone` → `flights.queue_delivery`): while shortfall > 0, load
+    min(items per drone, shortfall left, supplier stock) — v1's
+    `floor(payload / weight)`, ≥1, stack_size when no weight (S13: 5 of uranium-238,
+    not 6) — taken from the supplier's chest, one docked drone, job queued FIFO on
+    the supplier's runway, drone+cargo counted inbound at the requester, and
+    `last_supply_tick = game.tick` marks the hub (M6). Stops when covered or no
+    supplier is left (S11 stock-limit, S12 run-out).
+  - Per-call `pass` cache (inventories/networks/stock/lookup) exactly like v1's:
+    stock counts down in-cache as drones load (S11: s11a's 30 shipped, then s11b
+    covers 70, s11c untouched; a second `dispatch()` in the same tick finds inbound
+    = 100 and ships nothing).
+- `scripts/flights.lua`: extracted `flights.queue_delivery(origin, dest, name,
+  quality, count)` out of `send()` (SPEC: "dispatcher needs flights to queue jobs") —
+  the single place a delivery takes cargo + a docked drone, queues the job and
+  pre-counts inbound. `send()` keeps its R21/R23 validation and now returns
+  `queue_delivery(...) > 0`; dispatcher passes the filter's quality (U21 honoured).
+  `repath_to` deleted (R38).
+- `scripts/remote.lua`: `dispatch = dispatcher.dispatch` on the `wp-long-haul`
+  interface (SPEC remote table, M5a row). Nothing returned (state changes are the
+  contract; tests read `pad()`/inventories after).
+- Deliberately NOT done (later milestones): priorities/round-robin (M5b — the pass
+  drains one need at a time nearest-first; the M5a test keeps ≤ one request item per
+  pad so both orders agree), fill/spread load modes and the automatic 60-tick pass
+  (M5c), `set_priority`/`set_fill` remotes, rebalance (M6).
+- Evidence: `ftest --milestone M5a` run 1: `RESULT: M5a PASSED` (pass=168 fail=0
+  pending=0). All 21 new `[M5a]` checks green incl. every scenario S1–S13; all
+  `[M0]`–`[M4]` checks still green (the `send()` refactor included — "send() queues
+  a delivery/reroute/return" lines pass). Test's own weight log confirms the payload
+  maths: uranium-238 50000 g at 250000 g payload → 5/drone. No error/warning lines
+  in factorio-current.log ("Test passed at tick 2612" — the sequence finished early,
+  `test.finally` green).
+- API lookups for this milestone (api.py): `LuaLogisticPoint.filters` =
+  array[CompiledLogisticFilter]? [R]; CompiledLogisticFilter {name, quality?, count};
+  `LuaLogisticNetwork.get_item_count(item?: ItemWithQualityID, member?)`;
+  `LuaInventory.get_item_count(ItemWithQualityID)` and `remove(ItemStackIdentification)`
+  accept `{name, quality}`; vanilla weights confirmed in grams at runtime
+  (`50*kg` → 50000, test log agrees).
 
 ### M4 review 1 fixes (2026-12-02, attempt 2)
 Fixed the four items Claude's after-M4 review said the implementer must fix — R19,
@@ -516,6 +585,28 @@ behavior and accept plain-table writes.
     and constraints as v1, so it is parity behaviour, but M5's dispatcher throughput
     maths and any new test steps should budget ~900+ ticks per hop. Confirm parity is
     intended (or that M5 may want to relax `first_turn` for same-axis hops).
+24. U24 (M5a) — `requested_items` reads `point.filters` (the engine's COMPILED logistic
+    filters) rather than walking `point.sections` by hand: it carries `count` already
+    multiplied by the section multiplier, excludes inactive sections (the R13 path), and
+    it is what v1's 1.1 `LuaRequestPoint.filters` was. Two consequences worth a reviewer
+    glance: (a) a circuit-controlled "Set requests" section (M8) WILL show up here and
+    be dispatched on — reading that as SPEC ("each request in a pad's logistic sections");
+    (b) if the compiled list ever lags a same-tick `set_slot`, S4/S12 would have failed —
+    they pass, so it is live.
+25. U25 (M5a) — the same item requested twice on one pad (two sections, or two slots)
+    is merged into ONE need (counts summed) before the shortfall is worked out. v1 kept
+    separate per-filter "needs"; per-entry shortfalls would each subtract the pad's full
+    holdings and could double-ship. M5b's round-robin must keep merging per (item, quality)
+    or re-derive this. Flagging because it's a deliberate v1 deviation.
+26. U26 (M5a) — `CompiledLogisticFilter.quality` is nil for "any quality" filters; v1's
+    line (`f.quality or "normal"`) treats that as normal, so stock of other qualities is
+    neither counted (`get_item_count{name, quality}`) nor shipped. Base-only tests; ties
+    into U17/U21.
+27. U27 (M5a) — pass order: needs are drained one at a time (`while shortfall > 0`),
+    nearest supplier first, exactly the SPEC M5a wording; `pairs` iteration order across
+    pads/surfaces is unspecified, which the M5a tests can't notice (one item per scenario)
+    and which M5b replaces with priority + rotating round-robin. The M5b rewrite should
+    reuse `find_supplier`/`stock_of`/`remote_shortfall` as-is (they are v1's).
 
 ## Resolved
 - (M3) U11: done — `scripts/remote.lua` now takes `capacity`/`payload` from

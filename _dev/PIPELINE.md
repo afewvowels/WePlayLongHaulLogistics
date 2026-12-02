@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-02 18:28
+**Updated:** 2026-12-02 18:37
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -14,7 +14,7 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M2 building, removing, rotating (issue #3 · | done | 1 | 2 | 0 | RESULT: M2 PASSED |
 | M3 drone slots and research tiers (issue #4 | done | 1 | 2 | 0 | RESULT: M3 PASSED |
 | M4 flights (issue #5 · `scripts/flights.lua | done | 1 | 2 | 0 | RESULT: M4 PASSED |
-| M5a shortfalls and suppliers (issue #13 · pa | review_test | 0 | 0 | 0 |  |
+| M5a shortfalls and suppliers (issue #13 · pa | implement | 1 | 0 | 0 | RESULT: M5a PASSED |
 | M5b priorities and taking turns (issue #14 · | implement | 0 | 0 | 0 |  |
 | M5c loads and the automatic pass (issue #15  | implement | 0 | 0 | 0 |  |
 | M6 rebalancing (issue #7 · `scripts/rebalan | implement | 0 | 0 | 0 |  |
@@ -23,6 +23,9 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M9 blueprints, settings paste, polish (issu | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-02 18:37  M5a: junior exited 0; orchestrator ftest -> RESULT: M5a PASSED
+- 2026-12-02 18:30  M5a: junior attempt 1/5
+- 2026-12-02 18:30  M5a: test approved - the implementer starts
 - 2026-12-02 18:28  M5a: claude reviews the new test
 - 2026-12-02 18:28  M5a: test validation passed
 - 2026-12-02 18:26  M5a: test-writer (codex) attempt 4
@@ -100,6 +103,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 14:05  M1: junior attempt 1/5
 - 2026-12-02 14:05  M0: VERDICT APPROVED
 - 2026-12-02 14:03  M0: review round 1 by claude
-- 2026-12-02 14:03  M0: junior exited 0; orchestrator ftest -> RESULT: M0 PASSED
-- 2026-12-02 13:55  M0: junior attempt 1/5
-- 2026-12-02 13:55  run started (M0 to M3)

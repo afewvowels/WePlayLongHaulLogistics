@@ -1,0 +1,251 @@
+-- WePlay: Long Haul Logistics Drones (v2) — M5a (issue #13, part of #6).
+-- The dispatcher sends drones from pads that have items to pads that request them.
+-- M5a covers one dispatch pass, run by the remote `dispatch()` (M5c lets it run by
+-- itself every 60 ticks): per surface, every pad request with a positive shortfall
+-- (request − held in the pad − that item already inbound − the pad's own robot
+-- network's holdings outside the pad; drone requests are ignored) is covered by the
+-- nearest other pad on the surface that has a docked drone and stock, is not on the
+-- requester's robot network, and — if it requests the item itself — has a network
+-- that can top its stock back up (so two outposts don't ping-pong). One job per
+-- drone, each carrying min(items per drone, shortfall left, stock), queued exactly
+-- like send() does through flights.queue_delivery; the supplier is marked a hub
+-- (M6). M5b adds the priority/round-robin ordering on top of `send_one_drone`;
+-- M5c adds the supplier load modes.
+-- SPEC rule 7: this module never registers events. All state lives in storage; the
+-- `pass` table below is a per-call cache of game reads (inventories, networks),
+-- thrown away when the pass ends.
+
+local C = require("scripts.constants")
+local docking = require("scripts.docking")
+local flights = require("scripts.flights")
+
+local dispatcher = {}
+local DRONE = C.DRONE
+
+local function item_key(name, quality)
+  return name .. "/" .. (quality or "normal")
+end
+
+local function distance_sq(a, b)
+  local dx, dy = a.x - b.x, a.y - b.y
+  return dx * dx + dy * dy
+end
+
+-- How many of one item a single drone carries: payload / weight, at least 1;
+-- an item with no weight goes by stack size (SPEC "Numbers"). Payload comes
+-- from the SUPPLIER's force tier (the drone and the crew are its own).
+local function items_per_drone(name, force)
+  local payload = docking.payload_for(force)
+  local proto = prototypes.item[name]
+  local weight = proto and proto.weight
+  if not weight or weight <= 0 then return (proto and proto.stack_size) or 1 end
+  return math.max(1, math.floor(payload / weight))
+end
+
+-- What a pad asks the drones for: its requester point's compiled logistic
+-- requests, drone filters skipped (bots deliver no drones — M3 strips the
+-- request, but the dispatcher must also ignore one set the same tick, S4).
+-- A CompiledLogisticFilter carries the engine's own totals: `count` is the
+-- requested amount (min × section multiplier), `quality` nil means normal.
+local function requested_items(entity)
+  local point = entity.get_requester_point()
+  local result = {}
+  if not point then return result end
+  for _, filter in pairs(point.filters or {}) do
+    if filter.name and filter.name ~= DRONE and (filter.count or 0) > 0 then
+      result[#result + 1] = {
+        name = filter.name,
+        quality = filter.quality or "normal",
+        count = filter.count,
+      }
+    end
+  end
+  return result
+end
+
+-- Everything the game is asked about during one pass (inventories, logistic
+-- networks, per-pad stock) is cached here, so a busy pass doesn't re-read the
+-- same chest once per drone. v1's dispatch cache, ported 1:1.
+local function new_pass()
+  return { inv = {}, net = {}, local_counts = {}, stock = {}, lookup = {} }
+end
+
+local function pass_inventory(pass, data)
+  local inv = pass.inv[data.id]
+  if not inv then
+    inv = data.entity.get_inventory(defines.inventory.chest)
+    pass.inv[data.id] = inv
+  end
+  return inv
+end
+
+local function pass_network(pass, data)
+  local net = pass.net[data.id]
+  if net == nil then
+    net = data.entity.logistic_network or false
+    pass.net[data.id] = net
+  end
+  return net
+end
+
+-- How many of an item the pad's own robot network holds OUTSIDE the pad
+-- (its own chest counts once, not twice — S6). Cached per pad and item.
+local function local_count(pass, data, item, key)
+  local counts = pass.local_counts[data.id]
+  if not counts then
+    counts = {}
+    pass.local_counts[data.id] = counts
+  end
+  local count = counts[key]
+  if count == nil then
+    local net = pass_network(pass, data)
+    count = 0
+    if net then
+      count = math.max(0, net.get_item_count(item) - pass_inventory(pass, data).get_item_count(item))
+    end
+    counts[key] = count
+  end
+  return count
+end
+
+local function request_lookup(pass, data)
+  local lookup = pass.lookup[data.id]
+  if not lookup then
+    lookup = {}
+    for _, r in pairs(requested_items(data.entity)) do lookup[item_key(r.name, r.quality)] = true end
+    pass.lookup[data.id] = lookup
+  end
+  return lookup
+end
+
+-- What a pad can send of an item this pass. A pad supplies an item if it holds
+-- it and either doesn't request it or its own network can top it back up, which
+-- stops two outposts ping-ponging stock (S8: s8a requests and tops up from
+-- nothing, so it is skipped; S9: s9a's network holds 200 outside the pad, so it
+-- may supply). Counted down in `pass.stock` as drones are loaded.
+local function stock_of(pass, data, item, key)
+  local stock = pass.stock[data.id]
+  if not stock then
+    stock = {}
+    pass.stock[data.id] = stock
+  end
+  local have = stock[key]
+  if have == nil then
+    have = pass_inventory(pass, data).get_item_count(item)
+    if have > 0 and request_lookup(pass, data)[key] and local_count(pass, data, item, key) <= 0 then have = 0 end
+    stock[key] = have
+  end
+  return have
+end
+
+-- What a pad still needs flown in for one request (0 if nothing): the request
+-- minus what sits in the pad and what is already inbound (airborne OR queued —
+-- v1 counts at queue time, R24, S5), and minus what its own robots can bring
+-- from its own network (S6, S7).
+local function remote_shortfall(pass, data, wanted, item, key)
+  local have = pass_inventory(pass, data).get_item_count(item)
+  local shortfall = wanted - have - (data.inbound[key] or 0)
+  if shortfall <= 0 then return 0 end
+  return math.max(0, shortfall - local_count(pass, data, item, key))
+end
+
+-- Nearest other pad, on another network (a pad with no network always
+-- qualifies), with a docked drone and stock to spare. Same-surface comes from
+-- `candidates` being one surface's pads (drones only fly within a surface, S1's
+-- off-surface twin is never considered).
+local function find_supplier(pass, need, candidates)
+  local requester = need.data
+  local requester_net = pass_network(pass, requester)
+  local here = requester.entity.position
+  local best, best_dist, best_have
+  for _, other in pairs(candidates) do
+    if other ~= requester and other.drones > 0 then
+      local net = pass_network(pass, other)
+      if not net or not requester_net or net ~= requester_net then
+        local have = stock_of(pass, other, need.item, need.key)
+        if have > 0 then
+          local dist = distance_sq(other.entity.position, here)
+          if not best or dist < best_dist then best, best_dist, best_have = other, dist, have end
+        end
+      end
+    end
+  end
+  return best, best_have
+end
+
+-- Load one drone for a need, exactly like send() queues a job: cargo out of
+-- the supplier, one docked drone, the job on the supplier's runway, drone and
+-- cargo counted inbound at the requester. Returns true if a drone was sent.
+-- M5a load: min(items per drone, shortfall left, stock) — the fill/spread
+-- modes come with M5c.
+local function send_one_drone(pass, need, candidates)
+  local supplier, have = find_supplier(pass, need, candidates)
+  if not supplier then return false end
+
+  local per_drone = items_per_drone(need.item.name, supplier.entity.force)
+  local count = math.min(per_drone, need.shortfall, have)
+  local removed = flights.queue_delivery(supplier, need.data, need.item.name, need.item.quality, count)
+  if removed <= 0 then
+    pass.stock[supplier.id][need.key] = 0
+    return false
+  end
+  pass.stock[supplier.id][need.key] = have - removed
+  supplier.last_supply_tick = game.tick -- sending makes a pad a hub (M6)
+  need.shortfall = need.shortfall - removed
+  return true
+end
+
+-- One dispatch pass (remote `dispatch()`; M5c runs it every DISPATCH_INTERVAL).
+function dispatcher.dispatch()
+  local pass = new_pass()
+
+  -- Pads per surface (drones only fly within a surface).
+  local by_surface = {}
+  for _, data in pairs(storage.pads) do
+    if data.entity and data.entity.valid then
+      local index = data.entity.surface.index
+      by_surface[index] = by_surface[index] or {}
+      table.insert(by_surface[index], data)
+    end
+  end
+
+  for _, pads_on_surface in pairs(by_surface) do
+    -- Every unmet need on this surface: one entry per (pad, item, quality).
+    -- Requests for the same item in several sections add up to a single need
+    -- before the shortfall is worked out, so a pad never ships it twice.
+    local needs = {}
+    for _, data in pairs(pads_on_surface) do
+      local merged, order = {}, {}
+      for _, request in ipairs(requested_items(data.entity)) do
+        local key = item_key(request.name, request.quality)
+        local entry = merged[key]
+        if not entry then
+          entry = { item = { name = request.name, quality = request.quality }, key = key, wanted = 0 }
+          merged[key] = entry
+          order[#order + 1] = entry
+        end
+        entry.wanted = entry.wanted + request.count
+      end
+      for _, entry in ipairs(order) do
+        local shortfall = remote_shortfall(pass, data, entry.wanted, entry.item, entry.key)
+        if shortfall > 0 then
+          needs[#needs + 1] = {
+            data = data, item = entry.item, key = entry.key, shortfall = shortfall,
+          }
+        end
+      end
+    end
+
+    -- Cover each need: keep loading drones nearest-first until the shortfall
+    -- is gone or no supplier is left. (M5b serves pads by priority/round-robin
+    -- instead of draining one need at a time; the M5a tests put one request
+    -- per pad, so the passes below already match its expectations.)
+    for _, need in ipairs(needs) do
+      while need.shortfall > 0 do
+        if not send_one_drone(pass, need, pads_on_surface) then break end
+      end
+    end
+  end
+end
+
+return dispatcher
