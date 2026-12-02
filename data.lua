@@ -1,30 +1,311 @@
--- WePlay: Long Haul Logistics Drones (v2) -- data stage.
+-- WePlay: Long Haul Logistics Drones (v2) -- data stage (M1, issue #2).
 --
--- Per SPEC, M0 ships an empty data.lua and real prototypes arrive in M1 (issue #2).
--- This file is NOT empty because the milestone test cannot pass with an empty data
--- stage: tests/WePlayLongHaulLogistics_test.lua calls surface.find_entities_filtered,
--- find_entity and t.place with mod entity names from unguarded test.at[2]/test.at[338]
--- blocks, and on Factorio 2.x those raise "Unknown entity name" when the prototype
--- doesn't exist. The harness logs that as an UNTAGGED FAIL, which --milestone M0 can
--- only count as FAIL (never PENDING), so `RESULT: M0 PASSED` is unreachable without
--- these exact five names existing.
---
--- The placeholders below are the minimum set the test touches before M1, each a verbatim
--- deep copy of the vanilla hidden helper entity `simple-entity-with-owner`, renamed.
--- They carry no SPEC behaviour on purpose: M1 replaces this file with the real
--- "Prototypes" section. See _dev/STATUS.md U1 for the full rationale.
+-- All prototypes from SPEC "Fixed names". This file replaces the M0 placeholder
+-- data.lua entirely (REVIEW.md R1): the placer is a real simple-entity-with-owner,
+-- the pads real logistic-containers, pad-power a real electric-energy-interface and
+-- pad-signals a real constant-combinator deep copy. Sprite plumbing comes from the
+-- starter prototypes/graphics.lua (D2): requiring it also adds the drone animations
+-- and the mod-data "wp-long-haul" (bank count) that control.lua reads.
+local util = require("util")
+local gfx = require("prototypes.graphics")
 
-local function placeholder(name)
-  local e = table.deepcopy(data.raw["simple-entity-with-owner"]["simple-entity-with-owner"])
-  e.name = name
-  e.hidden = false
-  return e
+-- What the player places, and what ghosts and blueprints use. It rotates
+-- natively, so R works in the build preview and blueprint rotation works.
+-- control.lua (M2) swaps it for the matching pad the moment it's built.
+data:extend({
+  {
+    type = "simple-entity-with-owner",
+    name = "wp-long-haul-pad-placer",
+    localised_name = { "entity-name.wp-long-haul-pad" },
+    icon = gfx.ICON,
+    hidden_in_factoriopedia = true,
+    flags = { "placeable-player", "player-creation", "not-upgradable" },
+    minable = { mining_time = 0.5, result = "wp-long-haul-pad" },
+    placeable_by = { item = "wp-long-haul-pad", count = 1 },
+    max_health = 500,
+    collision_box = gfx.PAD_COLLISION,
+    selection_box = gfx.PAD_SELECTION,
+    render_layer = "object",
+    picture = gfx.pad_picture_4way(),
+  },
+})
+
+-- The real pads: 5x5 buffer chests, so requests use the vanilla picker and
+-- local bots can stock them and take deliveries from them. One prototype per
+-- direction so the world, ghosts and the GUI preview all look right.
+for frame, dir in ipairs(gfx.DIRECTIONS) do
+  data:extend({
+    {
+      type = "logistic-container",
+      logistic_mode = "buffer",
+      -- Pads link up with each other at any range, so no "not in a logistic network" warning.
+      render_not_in_network_icon = false,
+      name = "wp-long-haul-pad-" .. dir,
+      localised_name = { "entity-name.wp-long-haul-pad" },
+      localised_description = { "entity-description.wp-long-haul-pad" },
+      icon = gfx.ICON,
+      hidden_in_factoriopedia = dir ~= "north",
+      flags = { "placeable-player", "player-creation" },
+      minable = { mining_time = 0.5, result = "wp-long-haul-pad" },
+      placeable_by = { item = "wp-long-haul-pad", count = 1 },
+      max_health = 500,
+      corpse = "big-remnants",
+      collision_box = gfx.PAD_COLLISION,
+      selection_box = gfx.PAD_SELECTION,
+      inventory_size = 80,
+      picture = gfx.pad_picture(frame - 1),
+      -- Wire connection point on the bottom-right corner of the pad.
+      circuit_wire_max_distance = 9,
+      circuit_connector = gfx.circuit_connector(),
+    },
+  })
 end
 
 data:extend({
-  placeholder("wp-long-haul-pad-placer"),  -- test.at[2] count_at + setup place_placer
-  placeholder("wp-long-haul-pad-north"),   -- setup t.place + test.at[2] find_entity
-  placeholder("wp-long-haul-pad-east"),    -- test.at[2] find_entity
-  placeholder("wp-long-haul-pad-power"),   -- test.at[338] count_at
-  placeholder("wp-long-haul-pad-signals"), -- test.at[338] count_at
+  {
+    type = "item",
+    name = "wp-long-haul-pad",
+    icon = gfx.ICON,
+    subgroup = "logistic-network",
+    order = "c[signal]-z[wp-long-haul-pad]",
+    place_result = "wp-long-haul-pad-placer",
+    stack_size = 10,
+  },
+
+  {
+    type = "recipe",
+    name = "wp-long-haul-pad",
+    enabled = false, -- unlocked by the Long Haul Logistics research
+    energy_required = 10,
+    ingredients = {
+      { type = "item", name = "accumulator", amount = 1 },
+      { type = "item", name = "electric-engine-unit", amount = 10 },
+      { type = "item", name = "steel-plate", amount = 20 },
+      { type = "item", name = "advanced-circuit", amount = 10 },
+      { type = "item", name = "concrete", amount = 20 },
+    },
+    results = { { type = "item", name = "wp-long-haul-pad", amount = 1 } },
+  },
+
+  {
+    type = "item",
+    name = "wp-long-haul-drone",
+    icon = gfx.DRONE_ICON,
+    subgroup = "logistic-network",
+    order = "c[signal]-z[wp-long-haul-zdrone]",
+    stack_size = 10,
+  },
+
+  {
+    type = "recipe",
+    name = "wp-long-haul-drone",
+    enabled = false, -- unlocked by the Long Haul Logistics research
+    energy_required = 10,
+    ingredients = {
+      { type = "item", name = "flying-robot-frame", amount = 1 },
+      { type = "item", name = "electric-engine-unit", amount = 2 },
+      { type = "item", name = "steel-plate", amount = 5 },
+      { type = "item", name = "advanced-circuit", amount = 5 },
+    },
+    results = { { type = "item", name = "wp-long-haul-drone", amount = 1 } },
+  },
+
+  -- Fire on the normal rotate keys (R / Shift+R) so placed pads can rotate.
+  {
+    type = "custom-input",
+    name = "wp-long-haul-rotate",
+    key_sequence = "",
+    linked_game_control = "rotate",
+  },
+  {
+    type = "custom-input",
+    name = "wp-long-haul-reverse-rotate",
+    key_sequence = "",
+    linked_game_control = "reverse-rotate",
+  },
+})
+
+-- Sounds (from Radar Probe Drone Launcher for now).
+data:extend({
+  {
+    type = "sound",
+    name = "wp-long-haul-drone-launch",
+    filename = "__WePlayLongHaulLogistics__/sound/wp-long-haul-drone-launch.ogg",
+    volume = 0.7,
+    audible_distance_modifier = 0.8,
+  },
+  {
+    type = "sound",
+    name = "wp-long-haul-drone-flying",
+    filename = "__WePlayLongHaulLogistics__/sound/wp-long-haul-drone-flying.ogg",
+    volume = 0.35,
+    audible_distance_modifier = 0.6,
+  },
+})
+
+-- Hidden helpers that live under each pad ---------------------------------------
+
+local HIDDEN_FLAGS = {
+  "not-on-map", "not-blueprintable", "not-deconstructable", "not-selectable-in-game",
+  "not-flammable", "not-repairable", "not-upgradable",
+}
+
+-- Power: 500 kW idle; control.lua (M4) raises it to 1 MW for the second of a launch.
+data:extend({
+  {
+    type = "electric-energy-interface",
+    name = "wp-long-haul-pad-power",
+    localised_name = { "entity-name.wp-long-haul-pad" },
+    icon = gfx.ICON,
+    hidden = true,
+    flags = HIDDEN_FLAGS,
+    max_health = 1,
+    collision_box = gfx.PAD_COLLISION, -- so poles covering any part of the pad power it
+    collision_mask = { layers = {} },
+    energy_source = {
+      type = "electric",
+      usage_priority = "secondary-input",
+      buffer_capacity = "2MJ",
+      input_flow_limit = "2MW",
+      output_flow_limit = "0W",
+    },
+    energy_usage = "500kW",
+    picture = util.empty_sprite(),
+  },
+})
+
+-- Signals: a hidden constant combinator, joined to the pad by script wires,
+-- that outputs the drone counts onto whatever network the pad is wired into.
+local signals = table.deepcopy(data.raw["constant-combinator"]["constant-combinator"])
+signals.name = "wp-long-haul-pad-signals"
+signals.localised_name = { "entity-name.wp-long-haul-pad" }
+signals.icon = gfx.ICON
+signals.icons = nil
+signals.hidden = true
+signals.flags = HIDDEN_FLAGS
+signals.minable = nil
+signals.placeable_by = nil
+signals.fast_replaceable_group = nil
+signals.next_upgrade = nil
+signals.collision_mask = { layers = {} }
+signals.selection_box = nil
+signals.sprites = util.empty_sprite()
+signals.activity_led_sprites = util.empty_sprite()
+signals.draw_circuit_wires = false
+signals.corpse = nil
+signals.dying_explosion = nil
+data:extend({ signals })
+
+-- Circuit statistics signals ------------------------------------------------------
+
+data:extend({
+  { type = "item-subgroup", name = "wp-long-haul-signals", group = "signals", order = "z[wp-long-haul]" },
+})
+
+local function signal_icon(tint)
+  return { { icon = gfx.DRONE_ICON, tint = tint } }
+end
+
+data:extend({
+  {
+    type = "virtual-signal",
+    name = "wp-long-haul-drones-available",
+    icons = signal_icon({ 0.6, 1, 0.6 }),
+    subgroup = "wp-long-haul-signals",
+    order = "z[wp-long-haul]-a",
+  },
+  {
+    type = "virtual-signal",
+    name = "wp-long-haul-drones-total",
+    icons = signal_icon({ 1, 1, 1 }),
+    subgroup = "wp-long-haul-signals",
+    order = "z[wp-long-haul]-b",
+  },
+  {
+    type = "virtual-signal",
+    name = "wp-long-haul-drones-inbound",
+    icons = signal_icon({ 1, 0.85, 0.3 }),
+    subgroup = "wp-long-haul-signals",
+    order = "z[wp-long-haul]-c",
+  },
+  {
+    type = "virtual-signal",
+    name = "wp-long-haul-network-drones",
+    icons = signal_icon({ 0.5, 0.8, 1 }),
+    subgroup = "wp-long-haul-signals",
+    order = "z[wp-long-haul]-d",
+  },
+})
+
+-- Research ---------------------------------------------------------------------
+
+local function capacity_icons()
+  if util.technology_icon_constant_capacity then
+    return util.technology_icon_constant_capacity(gfx.TECH_GFX .. "wp-long-haul-cargo-capacity.png")
+  end
+  return { { icon = gfx.TECH_GFX .. "wp-long-haul-cargo-capacity.png", icon_size = 256 } }
+end
+
+data:extend({
+  {
+    type = "technology",
+    name = "wp-long-haul-logistics",
+    icon = gfx.TECH_GFX .. "wp-long-haul-logistics.png",
+    icon_size = 256,
+    prerequisites = { "robotics", "electric-energy-accumulators", "concrete" },
+    effects = {
+      { type = "unlock-recipe", recipe = "wp-long-haul-pad" },
+      { type = "unlock-recipe", recipe = "wp-long-haul-drone" },
+    },
+    unit = {
+      count = 150,
+      ingredients = {
+        { "automation-science-pack", 1 },
+        { "logistic-science-pack", 1 },
+        { "chemical-science-pack", 1 },
+      },
+      time = 30,
+    },
+  },
+  {
+    type = "technology",
+    name = "wp-long-haul-cargo-capacity-1",
+    icons = capacity_icons(),
+    prerequisites = { "wp-long-haul-logistics" },
+    effects = {
+      { type = "nothing", effect_description = { "wp-long-haul.effect-payload", "250" } },
+      { type = "nothing", effect_description = { "wp-long-haul.effect-slot", "30" } },
+    },
+    unit = {
+      count = 300,
+      ingredients = {
+        { "automation-science-pack", 1 },
+        { "logistic-science-pack", 1 },
+        { "chemical-science-pack", 1 },
+      },
+      time = 30,
+    },
+    upgrade = true,
+  },
+  {
+    type = "technology",
+    name = "wp-long-haul-cargo-capacity-2",
+    icons = capacity_icons(),
+    prerequisites = { "wp-long-haul-cargo-capacity-1", "production-science-pack" },
+    effects = {
+      { type = "nothing", effect_description = { "wp-long-haul.effect-payload", "500" } },
+      { type = "nothing", effect_description = { "wp-long-haul.effect-slot", "40" } },
+    },
+    unit = {
+      count = 500,
+      ingredients = {
+        { "automation-science-pack", 1 },
+        { "logistic-science-pack", 1 },
+        { "chemical-science-pack", 1 },
+        { "production-science-pack", 1 },
+      },
+      time = 45,
+    },
+    upgrade = true,
+  },
 })

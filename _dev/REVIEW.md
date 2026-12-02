@@ -25,11 +25,15 @@ Answers to the UNSURE items:
   file (or what it requires) with the real "Prototypes" section and remove the U1 comment block. Watch out: because of
   the placeholders, these `[M1]` checks already PASS now: "entity exists" for placer/north/east/power/signals and
   "placer type". So after M1, don't take those PASSes as proof. Confirm every one of the five has its real type
-  (`logistic-container` / `electric-energy-interface` / `constant-combinator`) and its SPEC values.
+  (`logistic-container` / `electric-energy-interface` / `constant-combinator`) and its SPEC values. — DONE (M1) (all five
+  placeholders deleted with the file rewritten; test re-confirmed real types and SPEC values, e.g. "pad-north type
+  (expected "logistic-container", got "logistic-container")", "pad-power type (expected "electric-energy-interface",
+  got "electric-energy-interface")", "pad-signals type (expected "constant-combinator", got "constant-combinator")")
 - R2 (for the user, not the implementer): `factorio-test/tests/WePlayLongHaulLogistics_test.lua`, `test.at[2]` and
   `test.at[338]`. Begin both with the same guard `setup` uses
   (`if not prototypes.entity["wp-long-haul-pad-placer"] then return end`) so that an empty data.lua can pass M0 in future
   runs and benchmarks. Without the guard, every implementer has to choose between ignoring the spec and failing the test.
 - R3 (nit, optional): data.lua `placeholder()`. Set `e.hidden = true` instead of `false`. Then, until M1 lands, the
   placeholders stay out of the editor's entity list and Factoriopedia, where they'd show up as unnamed copies of the
-  vanilla entity. The test doesn't check `hidden`.
+  vanilla entity. The test doesn't check `hidden`. — REPLY: moot in M1; the file now has real prototypes (pad-power and
+  pad-signals carry `hidden = true`, the rest of the hidden-flag work is the SPEC `not-on-map` etc. flag list).
