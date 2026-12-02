@@ -33,6 +33,21 @@ local ANCHOR_GUI = defines.relative_gui_type.logistic_container_gui
 
 -- Build / destroy -------------------------------------------------------------------
 
+-- One picker state = one write path (used by build and by sync_controls):
+-- enabled only while the pad reads its statistics, and the full SignalID shown —
+-- R86: a "signal" elem_value is a SignalID {type, name, quality}, quality optional
+-- and defaulting to normal (api.py). Carrying it through storage means a picked
+-- non-normal item signal survives close/reopen instead of silently becoming normal.
+local function set_picker(picker, data, stat)
+  local signal = data.stat_signals and data.stat_signals[stat]
+  if signal and signal.name then
+    picker.elem_value = { type = signal.type or "item", name = signal.name, quality = signal.quality }
+  else
+    picker.elem_value = nil -- cleared stays cleared on both paths (R86)
+  end
+  picker.enabled = data.read_stats ~= false -- pickers live only while read_stats is on
+end
+
 local function destroy(player)
   local frame = player.gui.relative[GUI]
   if frame then frame.destroy() end
@@ -116,16 +131,11 @@ local function build(player, data)
   for _, stat in ipairs(C.STATS) do
     local label = stats.add({ type = "label", caption = { "wp-long-haul.stat-" .. stat } })
     label.style.width = 170
-    local picker = stats.add({
+    set_picker(stats.add({
       type = "choose-elem-button",
       elem_type = "signal",
       tags = { wp_stat = stat },
-      enabled = data.read_stats ~= false, -- pickers live only while read_stats is on
-    })
-    local signal = data.stat_signals and data.stat_signals[stat]
-    if signal and signal.name then
-      picker.elem_value = { type = signal.type or "item", name = signal.name }
-    end
+    }), data, stat)
   end
 
   storage.open[player.index] = data.id
@@ -223,37 +233,105 @@ end
 
 -- M7b input handlers (control.lua routes one event each) ---------------------------
 -- Headless tests cannot click or type (D4): these five run in the desktop game and are
--- verified by review. Each ignores elements that are not its own control, and only
--- touches the pad the player's panel has open (storage.open).
+-- verified by review. Each first passes the shared R87 guard, then ignores elements
+-- that are not its own control, and only touches the pad the player actually has open.
 
+-- R87: one guard at the top of every input handler, before reading name or tags. The
+-- `wp_` prefix is shared across the WePlay family, so another mod's `wp_priority`,
+-- `wp_stat` or `wp_drone_slot` element must never write to one of our pads.
+-- LuaGuiElement.get_mod() exists in 2.1.25 (api.py); it returns nil for elements owned
+-- by the scenario script, which are not ours either.
+local function from_us(event)
+  local el = event.element
+  return el and el.valid and el.get_mod() == script.mod_name
+end
+
+-- R87: a pad record is editable only while it is this player's live open entity —
+-- the same predicate refresh uses (R75), so a stale storage.open entry can never
+-- mutate a pad (e.g. a slot click racing its destruction event).
 local function open_data(event)
-  return storage.pads[storage.open[event.player_index] or 0]
+  local data = storage.pads[storage.open[event.player_index] or 0]
+  if not (data and data.entity and data.entity.valid) then return nil end
+  local player = game.get_player(event.player_index)
+  if not (player and player.opened == data.entity) then return nil end
+  return data
+end
+
+-- Named panel elements are not all direct children of the frame (wp_priority sits in
+-- the priority row), so look them up by walking the tree.
+local function named(parent, name)
+  if parent.name == name then return parent end
+  for _, child in ipairs(parent.children) do
+    local found = named(child, name)
+    if found then return found end
+  end
+  return nil
+end
+
+-- R85: pad settings are shared state but two players can view the same pad. After a
+-- handler writes a setting, push it into every other viewer's live panel so nobody
+-- keeps a stale switch or an enabled picker while read_stats is off. except_index
+-- skips the editing player: their textfield must not be rewritten while they type.
+-- This deliberately does NOT run in the 30-tick refresh (Claude's ruling) — sync only
+-- on change.
+local function sync_controls(data, except_index)
+  for player_index, id in pairs(storage.open) do
+    if id == data.id and player_index ~= except_index then
+      local player = game.get_player(player_index)
+      local frame = player and player.gui.relative[GUI]
+      if frame and frame.valid then
+        local prio = named(frame, "wp_priority")
+        if prio then prio.text = tostring(data.priority or C.DEFAULT_PRIORITY) end
+        local switch = named(frame, "wp_fill_switch")
+        if switch then switch.switch_state = data.fill and "right" or "left" end
+        local check = named(frame, "wp_read_stats")
+        if check then check.state = data.read_stats ~= false end
+        local stats = named(frame, "wp_stats")
+        if stats then
+          for _, child in ipairs(stats.children) do
+            if child.type == "choose-elem-button" and child.tags and child.tags.wp_stat then
+              set_picker(child, data, child.tags.wp_stat)
+            end
+          end
+        end
+      end
+    end
+  end
 end
 
 -- Typing a number sets the pad's priority, clamped to 0-255 (v1's handler). The
 -- textfield itself blocks decimals and minus signs (numeric/allow_*), and a cleared
 -- field (tonumber -> nil) leaves the stored priority alone until the next valid digit.
 function gui.on_text_changed(event)
-  if event.element.name ~= "wp_priority" then return end
+  if not from_us(event) or event.element.name ~= "wp_priority" then return end
   local data = open_data(event)
   if not data then return end
   local value = tonumber(event.element.text)
   if value then
     data.priority = math.max(C.MIN_PRIORITY, math.min(C.MAX_PRIORITY, math.floor(value)))
+    if data.priority ~= value then
+      -- R91: show the stored value when the clamp changed it (type 300, field ends
+      -- at 255 instead of lying until the next rebuild). A script write does not
+      -- raise on_gui_text_changed, so this cannot loop.
+      event.element.text = tostring(data.priority)
+    end
   end
+  sync_controls(data, event.player_index)
 end
 
 -- Left = spread, right = fill (SPEC M5c's modes; the same record the remote set_fill
 -- and the dispatcher read).
 function gui.on_switch_state_changed(event)
-  if event.element.name ~= "wp_fill_switch" then return end
+  if not from_us(event) or event.element.name ~= "wp_fill_switch" then return end
   local data = open_data(event)
-  if data then data.fill = event.element.switch_state == "right" end
+  if not data then return end
+  data.fill = event.element.switch_state == "right"
+  sync_controls(data, event.player_index)
 end
 
 -- Unticking the checkbox disables the four pickers (and M8 stops publishing).
 function gui.on_checked_state_changed(event)
-  if event.element.name ~= "wp_read_stats" then return end
+  if not from_us(event) or event.element.name ~= "wp_read_stats" then return end
   local data = open_data(event)
   if not data then return end
   data.read_stats = event.element.state
@@ -264,17 +342,34 @@ function gui.on_checked_state_changed(event)
       if child.type == "choose-elem-button" then child.enabled = data.read_stats end
     end
   end
+  sync_controls(data, event.player_index)
 end
 
 -- Picking a signal (or clearing the picker) sets that statistic's signal.
 function gui.on_elem_changed(event)
+  if not from_us(event) then return end
   local tags = event.element.tags
   local stat = tags and tags.wp_stat
-  local data = stat and open_data(event)
+  if not stat then return end
+  local data = open_data(event)
   if not data then return end
+  if data.read_stats == false then
+    -- R85: statistics are off (another viewer turned them off while this frame's
+    -- pickers were still enabled). Reject the write and grey the picker back out.
+    event.element.enabled = false
+    sync_controls(data, event.player_index)
+    return
+  end
   local value = event.element.elem_value
-  data.stat_signals[stat] = value and { type = value.type or "item", name = value.name } or nil
+  if value then
+    -- R86: keep the whole SignalID, quality included (nil quality = normal), so the
+    -- choice round-trips through storage instead of being truncated to normal.
+    data.stat_signals[stat] = { type = value.type or "item", name = value.name, quality = value.quality }
+  else
+    data.stat_signals[stat] = nil
+  end
   data.signal_cache = nil
+  sync_controls(data, event.player_index)
 end
 
 -- Clicking a drone slot button moves that slot's drones (up to 10) into the player's
@@ -282,9 +377,11 @@ end
 -- clamp(drones - (i-1)*10, 0, 10) — exactly the number shown on the button; taking
 -- from it decrements the docked count and the refresh redistributes the rest.
 function gui.on_click(event)
+  if not from_us(event) then return end
   local tags = event.element.tags
   local slot = tags and tags.wp_drone_slot
-  local data = slot and open_data(event)
+  if not slot then return end
+  local data = open_data(event)
   if not data then return end
   local count = math.max(0, math.min(C.DRONE_STACK, data.drones - (slot - 1) * C.DRONE_STACK))
   if count == 0 then return end

@@ -17,12 +17,61 @@ Started: 2026-12-02
 | M5c | #15 | done (attempt 2: review fixes R62, R63; R64/R65/R66 test items marked REPLY) | `RESULT: M5c PASSED` (pass=210 fail=0 pending=0) |
 | M6 | #7 | done (attempt 1, run 1) | `RESULT: M6 PASSED` (pass=224 fail=0 pending=0) |
 | M7a | #16 | done (attempt 2: review fixes R75, R81 + R80 verified; R76–R79 test items marked REPLY) | `RESULT: M7a PASSED` (pass=244 fail=0 pending=0) |
-| M7b | #17 | done (attempt 1, run 1) | `RESULT: M7b PASSED` (pass=255 fail=0 pending=0) |
+| M7b | #17 | done (attempt 2: review fixes R85, R86, R87 + nits R90-verified, R91; R88/R89 test items marked REPLY) | `RESULT: M7b PASSED` (pass=255 fail=0 pending=0) |
 | M8 | #9 | not started | |
 | M9 | #10 | not started | |
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M7b (2026-12-02, attempt 2 — review fixes)
+Fixed the open M7b review items (R85, R86, R87 blocking; R91 nit; R90 verified only;
+R88/R89 are test-owner items marked REPLY). Only `scripts/gui.lua` changed — no
+storage-shape, registration, locale or other-file changes; M7a code untouched.
+
+- R87 — shared guard now fronts all five input handlers:
+  - `from_us(event)`: `event.element.valid` and `event.element.get_mod() ==
+    script.mod_name` (api.py confirms `get_mod()` in 2.1.25) before any name/tags
+    read, so another WePlay-family mod's `wp_priority` / `wp_stat` /
+    `wp_drone_slot` element can't write to our pads.
+  - `open_data(event)` returns nil unless `data.entity` is valid AND
+    `player.opened == data.entity` (Claude's exact prescription; same predicate
+    `refresh` uses from R75) — a stale `storage.open` entry can no longer mutate a
+    pad (e.g. slot click racing the pad's destruction event).
+- R85 — `sync_controls(data, except_index)`: walks `storage.open`, and for every
+  OTHER live viewer of the same pad id sets `wp_priority.text`,
+  `wp_fill_switch.switch_state`, `wp_read_stats.state`, and each tagged picker's
+  `enabled`/`elem_value` from `data`. Called at the end of all four setting
+  handlers (text, switch, checkbox, elem); the editing player is skipped so their
+  textfield isn't rewritten mid-typing. NOT put in the 30-tick refresh (Claude's
+  ruling — it would fight the typing player). `on_elem_changed` additionally
+  returns early when `data.read_stats == false` (greys that picker back out and
+  syncs the other frames), so a stale-enabled picker in viewer B's frame can't
+  change the pad's signal while statistics are off.
+  Element lookup: named controls are not all direct children of the frame
+  (`wp_priority` sits inside the priority row), so sync uses a small recursive
+  `named(parent, name)` walker.
+- R86 — full SignalID preserved on both paths: `on_elem_changed` stores
+  `{type = value.type or "item", name = value.name, quality = value.quality}`
+  (nil when cleared — cleared stays nil), and one `set_picker` helper (used by
+  `build` AND `sync_controls`) assigns the same three fields back to
+  `elem_value`. api.py SignalID confirms `quality` is optional, defaulting to
+  normal; a picked rare-quality item signal now round-trips through storage
+  instead of silently reopening as normal.
+- R91 — `on_text_changed`: when the clamp changed the value
+  (`data.priority ~= tonumber(text)`, e.g. type 300 → stored 255) the field is
+  rewritten to `tostring(data.priority)`. A script write doesn't raise
+  `on_gui_text_changed` (Claude verified), so it can't loop. Values that need no
+  clamping leave the field alone ("050" stays as typed while storing 50).
+- R90 — verified only: `spread-tooltip` / `fill-tooltip` in
+  `locale/en/locale.cfg` already carry Claude's rewrites (supplying pad's point
+  of view). No implementer work (reviewer-owned text, D3).
+- R88/R89 (test, for Claude): marked `— REPLY: test-file item` — tests/ is
+  read-only for the implementer; both are already covered by Claude's M7b
+  desktop checklist (quality + two-viewer steps, 13-drone slot-2 step).
+- Evidence: `ftest --milestone M7b` run 1 (attempt 2): `RESULT: M7b PASSED`
+  (pass=255 fail=0 pending=0) — all 11 `[M7b]` checks green, all 244 earlier
+  checks unchanged, no script errors or tracebacks in factorio-current.log.
 
 ### M7b (2026-12-02, attempt 1)
 Panel controls (issue #17, part of #8). Files touched: `scripts/gui.lua`,
@@ -168,15 +217,15 @@ handler), `locale/en/locale.cfg` (13 new placeholder keys under `[wp-long-haul]`
   statistics signals themselves = M8; blueprint/setting-change GUI side effects = M9.
 
 ## UNSURE
-- U37 (M7b): slot-click semantics. SPEC says "moves that slot's drones (up to 10)",
-  v1's code took `min(total docked, 10)` no matter which slot was clicked (so an
-  empty slot still pulled 10). I followed SPEC's wording: only the clicked slot's
-  shown count (0 for an empty slot). Headless tests can't click (D4) — reviewer +
-  desktop check decides; if v1 parity was meant, it's a one-line change in
-  `gui.on_click`.
-- U38 (M7b): `locale/en/locale.cfg` — I appended "Click a slot to take up to 10 of
-  its drones." to the existing `drone-slot-tooltip`, per Claude's M7a locale note
-  ("M7b should update drone-slot-tooltip when clicking a slot starts taking
-  drones"). That touches reviewer-owned text; rewrite the wording freely — the
-  other 11 M7b keys are fresh placeholders as D3 allows.
+- U39 (M7b attempt 2): R87's guard makes `open_data` require `player.opened ==
+  data.entity`. If a future desktop flow ever routes one of the five input events to a
+  player whose `opened` briefly isn't the pad (e.g. a mod GUI stacked over the chest),
+  the handler will ignore that input until the next refresh prunes/reopens — same
+  tradeoff R75 already accepted for `refresh`. Flagged for the reviewer's desktop pass;
+  no headless test can observe it.
 ## Resolved
+- U37 (M7b): answered by Claude after M7b — SPEC's wording wins; taking exactly the
+  clicked slot's count (0 for an empty slot) and deducting `inserted` is correct. No
+  change; `gui.on_click` keeps the attempt-1 behaviour.
+- U38 (M7b): answered by Claude after M7b — Claude rewrote `drone-slot-tooltip` and the
+  other M7b strings himself; nothing owed.
