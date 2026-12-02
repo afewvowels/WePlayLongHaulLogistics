@@ -474,3 +474,44 @@ launches. Listen for the launch sound and the flying sound loop.
   rotated pad's id, and control.lua's two rotate registrations call `flights.repath_to(id)` after it (rule 7 keeps
   the registration in control.lua). Rotation is a D4 manual path — desktop check added to STATUS: fly a drone to a
   pad, press R while it is inbound, it should land down the NEW runway.)
+
+## Codex — 2026-12-02 — after M4 (first pass)
+
+Recommend changes for R32. The newest recorded run (15:33:06) reports
+`RESULT: M4 PASSED` with 128 passes, zero failures and zero pending. The findings
+below come from inspection of the current code, test and local 2.1.25 API reference.
+I did not run Factorio for this review. Event registration remains centralized in
+`control.lua`, and the flight and queue data persist in `storage`.
+
+- R32. `scripts/flights.lua`, `process_launches`. The cancellation pass stops at
+  the first live destination. At an unpowered A, queue A→B and then A→C, then remove C.
+  The A→B job waits for 1 MJ and the A→C drone and cargo stay stuck behind it
+  indefinitely, even though C disappeared before takeoff. Cancel jobs for removed
+  destinations regardless of their position in the runway queue. Preserve FIFO
+  order and launch timing for the surviving jobs. Refund each canceled job once.
+- R33 (nit, optional). `scripts/flights.lua`, `is_powered`, and `scripts/pads.lua`,
+  `ensure_companions`. A missing or invalid power helper passes the loaded-launch
+  gate. Script-removing that helper leaves the pad able to launch loaded drones
+  without a buffer and without the launch draw. This fallback also exists in v1.
+  If Claude wants strict power gating when another script removes a helper, restore
+  the helper and wait for its buffer to reach 1 MJ. Empty launches should still work.
+- R34 (nit, optional). `scripts/flights.lua`, `flights.on_tick` and the delegated
+  `Flight.play_sounds` call. The library loops over connected players and calls
+  `LuaSurface.play_sound` for each nearby player/flight pair. The API broadcasts
+  each call to players on that surface, subject to charting and audibility, so
+  co-located players can hear the same drone multiple times and exhaust the shared
+  six-sound budget on duplicates. This is inherited from v1's library call. If
+  addressed here, use the documented `LuaPlayer.play_sound` API and apply the
+  budget per listener without modifying the dependency.
+- R35 (test, for Claude). `WePlayLongHaulLogistics_test.lua`, `destination removed
+  before takeoff` and `the drone re-docks with its cargo`. Add the two-job R32 case
+  with A held at 0 J. Assert that exactly the C-bound cargo and drone are refunded,
+  A still has one job waiting, B retains its one inbound reservation, and the
+  surviving job launches and delivers when powered. The existing one-job test
+  cannot catch cancellation blocked behind a live job.
+- R36 (test, for Claude). `WePlayLongHaulLogistics_test.lua`, M3 destruction check
+  and M4 removal steps. M3 checks spill from a pad with docked drones. M4 only
+  removes destinations. Add a queued-origin removal case for mining and one for
+  death. Check recovery of the queued cargo and drone alongside any docked drones,
+  and ensure the live destination's inbound count falls exactly once. The recorded
+  script-destruction probe covers reservation cleanup on a different event path.
