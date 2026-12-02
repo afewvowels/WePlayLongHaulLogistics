@@ -595,3 +595,68 @@ airborne, load, and both finish.
   control.lua's rotate registrations; `flights.repath_to` deleted — grep confirmed no other users; `pads.on_rotate`
   still returns the pad id, its R31 comment rewritten to D6; the STATUS D4 desktop note for R31 is reversed to match:
   an inbound drone pressed R at must land along its OLD approach)
+
+## Codex — 2026-12-02 — after M5a (first pass)
+
+The recorded 18:37:34 run reports `RESULT: M5a PASSED` (168 passed, zero failed,
+zero pending). I reviewed that run and checked the relevant calls against the
+local Factorio 2.1.25 API reference. I did not rerun Factorio. Dispatch filters
+invalid pads before reading them, retains its cache only for the synchronous
+call, and adds no event registrations or load-time state. The supplier's own
+force supplies the payload tier, and same-surface cross-force service matches
+the earlier parity ruling.
+
+- R39. `scripts/dispatcher.lua`, `stock_of`, `local_count`, `send_one_drone`
+  and `dispatch`. Loading cargo can invalidate network stock counted earlier
+  in the same pass. Put two suppliers on one network, each requesting and
+  holding 50 of the same item, with one drone each and no other stock in that
+  network. Have an off-network pad request 100. The first supplier search
+  caches both suppliers as eligible. After the nearer one sends its 50, the
+  farther one has zero stock outside its own pad, but the next search uses
+  its cached eligibility and sends its 50 too. The same stale-stock issue can
+  leave a requester underfilled when a different request exports items its
+  initial shortfall counted as available locally. Keep mutable network counts
+  and supplier eligibility current after each successful load, and recalculate
+  affected request shortfalls, including requests initially covered by local
+  stock, before finishing the pass. The v1 cache has the same behavior. Claude
+  should resolve that parity conflict explicitly against M5a's supplier rule.
+- R40 (nit, optional). `scripts/pads.lua`, `pads.register_pad`, and
+  `scripts/dispatcher.lua`, `send_one_drone`. A pad that has never supplied
+  starts with `last_supply_tick = 0`. The v1 hub predicate treats any non-nil
+  timestamp within the hub window as a recent supply. Porting it as written in
+  M6 would classify untouched pads as hubs for the first five minutes. Use an
+  unset timestamp for pads that have never supplied, and account for existing
+  v2 zero defaults when wiring up the hub predicate.
+- R41 (test, for Claude). `M5a.lua`, S8/S9 exercise static top-up eligibility.
+  Add the two-supplier network from R39. Assert that only the nearer supplier
+  queues while the farther one keeps its cargo and drone. Also exercise a
+  request initially covered by that network's stock when a different delivery
+  exports it during the pass.
+- R42 (test, for Claude). `M5a.lua`, S11 and S13. A dispatcher that uses each
+  supplier at most once per pass passes both scenarios. Add a supplier with
+  two docked drones whose stock can fill two drones at the payload limit,
+  and request exactly two payloads. Assert two separate queued jobs, two
+  inbound drones, and the exact total cargo removed after one dispatch.
+- R43 (test, for Claude). `M5a.lua`, S12 and S13. All positive requests use
+  normal quality and unit section multipliers, and S12 uses distinct items
+  across the two sections. This misses inactive sections, scaled counts,
+  repeated filters and quality-specific cargo. Check the actual compiled
+  counts for a repeated item in active sections with a non-unit multiplier,
+  with some stock already held, and add an inactive competing section.
+  Where the quality mod is enabled, use mixed stock and verify a non-normal
+  exact-quality request through queueing and landing. The local API describes
+  nil compiled quality as any quality. The v1 normalization to normal remains
+  in `requested_items` (U26), so resolve the intended wildcard behavior before
+  asserting an expectation for that case.
+- R44 (test, for Claude). `M5a.lua`, S5. The staging step discards the
+  `send()` return and the airborne check uses the global flight count.
+  Capture the successful send and require a one-flight increase from an
+  isolated baseline, a transition from one queued job to zero at s5a, and
+  the one inbound reservation at r5 with no cargo landed. An unrelated flight
+  can currently satisfy the airborne assertion.
+- R45 (test, for Claude). `M5a.lua` never observes the hub timestamp, so
+  deleting the write in `send_one_drone` would pass. Cover this through M6
+  behavior by comparing a pad that successfully supplied with an otherwise
+  equivalent unused pad, then checking that hub treatment expires at the
+  five-minute boundary. This can use the public behavior without expanding
+  the M5a remote interface.
