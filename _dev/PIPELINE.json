@@ -57,9 +57,9 @@
     },
     "M3": {
       "title": "drone slots and research tiers (issue #4 \u00b7 `scripts/docking.lua`)",
-      "phase": "implement",
+      "phase": "review",
       "attempts": 1,
-      "review_rounds": 0,
+      "review_rounds": 1,
       "escalations": 0,
       "last_ftest": "RESULT: M3 PASSED",
       "base_commit": "f3910166e0e02a327680257972b6720cd22777c2",
@@ -136,6 +136,7 @@
     }
   },
   "events": [
+    "2026-12-02 14:47  M3: review round 1 by claude",
     "2026-12-02 14:47  M3: junior exited 0; orchestrator ftest -> RESULT: M3 PASSED",
     "2026-12-02 14:41  M3: junior attempt 1/5",
     "2026-12-02 14:41  M2: VERDICT APPROVED",

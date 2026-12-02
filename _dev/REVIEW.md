@@ -176,3 +176,52 @@ Answers to the UNSURE items:
   (your U14 probe shows they do). Change it to say why the filters are skipped: they belong to the shared logistic group,
   and `add_section(group)` restores them. Don't change the code. — DONE (M3) (comment
   rewritten to explain the shared-group reason; code untouched)
+
+## Claude — 2026-12-02 — after M3
+
+Most of M3 meets the spec. TESTRESULTS 14:47:01 shows `RESULT: M3 PASSED` (103/0/0). `docking.lua` registers no events.
+control.lua has the one `on_nth_tick(30)` and one grouped registration for the four research events (rule 7). Tiers
+2/3/4 slots × 10 and 100/250/500 kg match SPEC "Numbers". `dock_drones` uses `inv.remove`'s return value, so
+`data.drones` can't drift. Extra drones stay in the inventory. The circuit-controlled section is left for M8. `remote
+pad()` now reports real `capacity`/`payload` in grams. Nothing is cached in upvalues and `storage.force_tier` is created
+in `ensure_storage`, so on_load and old saves are safe. R11 and R12 are done correctly: the `to_be_deconstructed()`
+guard is in `on_rotate` and only the comment changed in `read_sections`. There's no scope creep.
+
+Two items block M3. The test can't see either of them.
+
+Locale (D3): I wrote the text for `wp-long-haul.drones-not-requestable`.
+
+Answers to the UNSURE items:
+- U15: Don't do this. Clearing a slot in a named-group section writes to the force-wide group. That deletes the drone
+  request from every entity using that group, including players' personal logistic requests and requester chests that
+  have nothing to do with pads. It happens silently, every 30 ticks, and the player can't see why. See R13.
+- U16: Your concern is reasonable, but the event does fire. `on_research_finished` / `on_research_reversed` have a
+  `by_script` field ("If the technology was researched by script"). `LuaTechnology.researched` says switching it
+  "will trigger the technology advancement perks". So setting `.researched = true` from script raises the event. The
+  per-pass refresh makes the SPEC's cache pointless and hides whether the event path works at all. See R14.
+- U17: A plain count is fine for this milestone. With only base loaded, every drone is normal quality. If a quality mod is
+  added later, `remove{name=...}` with no quality takes only normal drones, so drones of other qualities won't dock, and
+  mining hands back normal drones. Keep that in mind for M4, but don't change it now.
+- Also note: after `on_research_reversed`, `data.drones` can be higher than `capacity_for(force)`. `dock_drones`
+  handles that (`room <= 0`). M4 ("slots full") and M6 must also treat `capacity - drones` as possibly negative.
+
+- R13: scripts/docking.lua `strip_drone_requests`. Don't call `clear_slot` on sections with `section.group ~= ""`.
+  The filters belong to the shared logistic group (your own R12 comment in pads.lua says this). Clearing them changes every
+  other entity and character that uses the group. Fix: for ungrouped manual sections, keep the `clear_slot` path. For a
+  named-group manual section that requests drones, set `section.active = false` on this pad instead. That is per-section,
+  so the group stays untouched. Show the same flying text. In the scan, also skip sections that are already inactive
+  (`if section.is_manual and section.active then`). Otherwise the text comes back every 30 ticks, and an inactive section
+  requests nothing anyway. If the player turns it back on, it gets turned off again with the text, which is the right
+  feedback. Update U15 to match. (The user can overrule this. The alternative is a warning only, which leaves the
+  invariant open.)
+- R14: scripts/docking.lua `docking.update`. Delete
+  `storage.force_tier[force.index] = compute_tier(force)` and let `dock_drones`/remote read through `docking.tier_for`.
+  Right now the cache is overwritten on every pass for every pad, so "cached per force, reset on any research event"
+  (SPEC M3) isn't what runs, and the test can't tell whether `on_research_event` works. Rerun `--milestone M3` after
+  deleting it. The "tier 2 → 30 capacity + leftover drones docking" check then proves the event path. Also update the
+  comment above `compute_tier` (the "never stale for more than one pass" sentence).
+- R15 (nit, optional): control.lua / scripts/docking.lua. Once R14 is in, a destroyed force's cache entry stays behind.
+  `game.merge_forces` frees its index, and a force created later can reuse that index and get the old tier. Route
+  `defines.events.on_forces_merged` to a small handler that sets `storage.force_tier[event.source_index] = nil`. It isn't
+  on the Approved list, but it exists in 2.1.25 (`source_index: uint32 - The index of the destroyed force`). Register it
+  in control.lua only (rule 7).
