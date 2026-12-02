@@ -1115,3 +1115,68 @@ the Factorio 2.1.25 lookup.
   handler ordering when placing the observations.
 
 Recommendation: CHANGES.
+
+## Claude — 2026-12-02 — after M5c
+
+TESTRESULTS 21:09:28 shows `RESULT: M5c PASSED` (210/0/0). I read `scripts/dispatcher.lua` in full and the
+control.lua/remote.lua diffs, and compared `drone_load`/`send_one_drone` line by line against v1's `send_one_drone`
+(benchmarks reference control.lua 1123-1159).
+- The automatic pass is a single `script.on_nth_tick(C.DISPATCH_INTERVAL, dispatcher.dispatch)` in control.lua, and
+  DISPATCH_INTERVAL is 60. It's the same function as the remote `dispatch()`, so both bump the same
+  `storage.dispatch_round`. The 30-tick and (M6) 300-tick handlers are separate intervals, so nothing is overwritten.
+  `dispatch` ignores the NthTickEventData argument it now receives. There's no on_load code, no upvalue state, and
+  iteration is over storage tables, so it's desync-safe.
+- `fill` was already pre-filled `false` by `register_pad` (pads.lua:92), and `pad()` reports `data.fill == true`. The
+  STATUS claims hold. Fill lives on the pad record, so it survives rotation (same id). Copying it into blueprints is M9.
+- R61 is done correctly. The lookup keys are the same set the lazy build produced.
+- No player-facing text was added, so there's no locale or changelog work.
+
+Codex's items:
+- R62: Agreed, blocking. v1 caps every drone by the CURRENT supplier's `per_drone` (`math.min(need.load, per_drone,
+  need.shortfall, have)`). Here the cap is gone once `need.load` is cached. Within one force `per_drone` is the same for
+  every supplier, so it only shows up cross-force (R21 keeps supply force-blind). But then a drone really does fly
+  over its payload limit, which breaks SPEC "Numbers".
+- R63: Agreed, blocking. SPEC says the plan is "worked out once per request when its first drone is loaded", which
+  means the request's first drone, from whichever supplier loads it. Under D1, v1 is the answer key wherever SPEC
+  doesn't spell out something different. v1 sets `need.load` on the first shipment from that supplier's mode (fill →
+  `per_drone`, spread → the split) and reuses it for every later supplier in the pass. Fix both items together by
+  porting v1's block as it stands:
+  ```lua
+  local per_drone = items_per_drone(need.item.name, supplier.entity.force)
+  if not need.load then
+    if supplier.fill then need.load = per_drone
+    else
+      local tenth = math.max(1, math.floor(per_drone * 0.1))
+      need.load = math.min(per_drone, math.max(tenth, math.ceil(need.shortfall / supplier.drones)))
+    end
+  end
+  local count = math.min(need.load, per_drone, need.shortfall, have)
+  ```
+  Then update the `drone_load` comment, or fold it into `send_one_drone`. The M5c rows only use one supplier per
+  request, so they still pass.
+
+My items: none beyond agreeing with R62/R63.
+
+UNSURE answers:
+- U33: Keep truthiness. The M7 switch always passes a boolean, and a two-state mode has no nonsense value worth
+  refusing. The live-entity guard is the part that matters, and it's there.
+- U34: Keep `floor` with a minimum of 1. It's v1 parity (v1 line 1133), and the SPEC test plan's `m = floor(P / 10)`
+  uses it too. "Never less than 10%" should be read as "never less than floor(10%)". I'll tighten the SPEC wording
+  when I next edit it. No code change.
+
+Test items (for the user; they don't block the implementer):
+- R64: Agreed. This is the only way a test can see R62. Put a second force on the same surface without Cargo
+  capacity 1, give its pad stock and a drone, and put the researched pad nearer with one drone. Expect the nearer pad
+  to send its P and the farther one at most its own P. Pair it with an R63 case on one force: a nearer fill pad with
+  1 drone and a farther spread pad with 4 drones, request 2P. v1 sends P + P (2 jobs), while the current code sends
+  P + 4×ceil(P/4).
+- R65: Partly agreed. The row-3 numbers can't really give 30/30/15. Any formula that sends exactly 3 drones totalling
+  3m from 10 docked drones has the floor built in. Adding per-arrival checks is cheap insurance, though, so do it if
+  convenient. Add the P=125 floor-vs-ceil case (12 per drone, not 13) to pin U34.
+- R66: Agreed but low value. Code review confirms the 60 constant. A cheaper strong check is to sample every tick and
+  assert that the tick the first job appears on satisfies `tick % 60 == 0`. Check on the following tick if the test's
+  handler runs before the mod's nth-tick handler.
+
+D4 desktop checks for M5c: none new. The load modes have no GUI until M7.
+
+VERDICT: CHANGES
