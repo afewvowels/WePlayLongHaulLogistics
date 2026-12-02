@@ -135,3 +135,42 @@ Answers to the UNSURE items:
   `trash_not_requested` and restores it on the new pad)
 - R10 (nit, optional): scripts/pads.lua `refuse_pad`. When you pass `force` to `spill_item_stack`, it already marks the items
   for deconstruction by that force, so the `order_deconstruction` loop does nothing. Remove it. — DONE (M2) (loop deleted)
+
+## Claude — 2026-12-02 — after M2
+
+The second attempt fixes everything from my first M2 review. I re-read `scripts/pads.lua` end to end and checked the fix diff
+(`eb27878..d093943`), which changes only pads.lua. TESTRESULTS 14:39:17 shows `RESULT: M2 PASSED`, with all `[M2]` lines PASS
+and no untagged failures.
+- R6: `read_sections` now copies only `is_manual` sections. `write_sections` removes only manual sections, so the restored
+  `set_requests` brings the circuit-controlled section back by itself. Correct.
+- R7: `player.is_cursor_empty()` is the right check. It exists on LuaPlayer/LuaControl and counts ghosts and library items.
+- R8: `pad_limit_hit` runs before both branches of `on_built` and is gated to the three player/robot/platform events. Script
+  builds and revives still bypass it, as the SPEC says. Ghosts of pad prototypes can be built because they have
+  `placeable_by = wp-long-haul-pad`, so the refund item is correct. Spilling a refused pad's contents before `destroy()` is
+  harmless and safe.
+- R9: Every key in `BEHAVIOR_KEYS` exists in 2.1.25. `input_networks`/`output_networks` are `CircuitNetworkSelection?` [RW] and
+  inherited from LuaControlBehavior. `LuaLogisticPoint.trash_not_requested` is [RW]. Snapshotting the networks as plain
+  `{red, green}` tables is right.
+- R10: The `order_deconstruction` loop is gone.
+
+Rotation still only unbinds the old unit number, re-binds the same pad id, and reconnects the script wires to the
+same helpers. The leftover `register_on_object_destroyed` for the old unit hits the `by_unit` guard and does nothing.
+There's no new scope creep and no new event registrations outside control.lua. Locale is unchanged and needs no work.
+
+Answers to the UNSURE items:
+- U13: The copy is fine either way. As far as I know, 2.x only shows "Trash unrequested" on requester chests, not buffer
+  chests. That fits your probe: writing `true` reads back `false` on a buffer pad. If so, the line does nothing on our
+  pads but costs nothing, so keep it. In the desktop check, just see whether the pad GUI offers the checkbox at all.
+  Don't treat a missing checkbox as a bug.
+- U14: Keep the `group == ""` condition, but fix the comment. A named group's filters belong to the force-wide group, not
+  the section. `add_section(group)` on the new pad brings the same filters back. Calling `set_slot` on a group section
+  would write into the shared group and change every other entity that uses it. That's harmless here (same values),
+  but it isn't something rotation should do. See R12.
+
+- R11 (nit, optional): scripts/pads.lua `pads.on_rotate` / `rotate_pad`. Rotating a pad that is marked for deconstruction
+  replaces it with an unmarked one, so the deconstruction order quietly disappears. Its robots get redirected and
+  the player has to mark it again. Simplest fix: in `on_rotate`, `if selected.to_be_deconstructed() then return end`.
+  The game doesn't rotate entities that are marked for deconstruction either.
+- R12 (nit, optional): scripts/pads.lua `read_sections`. The comment "group sections carry no scriptable filters" is wrong
+  (your U14 probe shows they do). Change it to say why the filters are skipped: they belong to the shared logistic group,
+  and `add_section(group)` restores them. Don't change the code.

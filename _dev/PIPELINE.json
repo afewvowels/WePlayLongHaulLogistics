@@ -44,9 +44,9 @@
     },
     "M2": {
       "title": "building, removing, rotating (issue #3 \u00b7 `scripts/pads.lua`)",
-      "phase": "fix_review",
+      "phase": "review",
       "attempts": 1,
-      "review_rounds": 1,
+      "review_rounds": 2,
       "escalations": 0,
       "last_ftest": "RESULT: M2 PASSED",
       "base_commit": "e284ea0c7b6ad081f75b58ab49481d35d36120d6",
@@ -134,6 +134,7 @@
     }
   },
   "events": [
+    "2026-12-02 14:39  M2: review round 2 by claude",
     "2026-12-02 14:39  M2: junior exited 0; orchestrator ftest -> RESULT: M2 PASSED",
     "2026-12-02 14:29  M2: junior attempt 1/5 (fixing review items)",
     "2026-12-02 14:29  M2: VERDICT CHANGES",
