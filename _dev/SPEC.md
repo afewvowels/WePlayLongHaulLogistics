@@ -44,7 +44,7 @@ WePlayLongHaulLogistics/
     pads.lua         M2  building, removing, rotating, the pad registry, hidden helpers
     docking.lua      M3  drone slots, research tiers, payload, stripping drone requests
     flights.lua      M4  launch queue, power gating, Flight Library calls, arrival, rerouting
-    dispatcher.lua   M5  requests, suppliers, priorities, round-robin loading
+    dispatcher.lua   M5a-c requests, suppliers, priorities, round-robin loading
     rebalancing.lua  M6  hubs, reserves, sending idle drones home
     gui.lua          M7  the pad panel
     circuits.lua     M8  statistics signals, circuit-set requests
@@ -114,8 +114,8 @@ Hidden helper flags: `not-on-map, not-blueprintable, not-deconstructable, not-se
 | `pad_count(force_name)` | M2 | registered pads of that force |
 | `send(from_unit, to_unit, item_name, count)` | M4 | queues one delivery (takes the cargo out of the origin's inventory and one docked drone). `true`, or `false` if it can't |
 | `flights()` | M4 | drones in the air |
-| `dispatch()`, `rebalance()` | M5 / M6 | run one dispatch / rebalance pass right now |
-| `set_priority(unit_number, p)`, `set_fill(unit_number, bool)` | M5 | change a pad's settings, like the GUI does |
+| `dispatch()`, `rebalance()` | M5a / M6 | run one dispatch / rebalance pass right now |
+| `set_priority(unit_number, p)`, `set_fill(unit_number, bool)` | M5b / M5c | change a pad's settings, like the GUI does |
 
 ## Approved APIs (Factorio 2.1.25; check anything else with api.py)
 `script.on_init/on_configuration_changed/on_event/on_nth_tick/register_on_object_destroyed`,
@@ -190,17 +190,44 @@ Done when every prototype exists with the listed values.
 - Flying sound loops; drones far (160+ tiles) from every player aren't redrawn; map dots follow the setting.
 - Remote: `send()`, `flights()`.
 
-### M5: dispatcher (issue #6 · `scripts/dispatcher.lua`)
-Every 60 ticks, per surface:
-- Each pad's requests (manual sections, ignoring drones) minus what it holds, minus cargo already inbound, minus what
-  its own robot network holds elsewhere = its shortfall.
-- Suppliers: the nearest other pad, on a different robot network (or none), with a docked drone and the item in stock.
-  A pad that requests an item only supplies it if its own network can top it back up.
-- Higher priority pads first. Within a priority, pads take turns one drone at a time, and each pad's requests take
-  turns. Loads: "fill" pads send full drones; "spread" pads split the shortfall over their docked drones
-  (at least 10% of a full load).
-- Sending marks the supplier as a hub (`last_supply_tick`).
-- Remote: `dispatch()`, `set_priority()`, `set_fill()`.
+### Dispatcher: M5a, M5b, M5c (issue #6)
+The dispatcher sends drones from pads that have items to pads that request them. It's built in three parts:
+M5a decides who needs what and who supplies it, M5b decides who goes first, M5c decides how much each drone
+carries and runs the pass by itself. All three live in `scripts/dispatcher.lua`.
+
+### M5a: shortfalls and suppliers (issue #13 · part of #6 · `scripts/dispatcher.lua`)
+One dispatch pass, run by remote `dispatch()` (it starts running by itself in M5c). Per surface:
+- **Shortfall** of each request in a pad's logistic sections (ignoring drone requests):
+  requested − held in the pad − cargo of that item already flying to it − what the pad's own robot network holds
+  outside the pad. Zero or less: nothing to send.
+- **Supplier**: the nearest other pad that has a docked drone and the item in stock, and isn't on the same robot
+  network as the requester (pads with no network always qualify). A pad that itself requests the item only supplies
+  it if its own robot network holds more of that item outside the pad (so two outposts don't ping-pong stock).
+- **Sending**: one job per drone, queued on the supplier's runway like `send()` does (cargo taken out of the
+  supplier, the drone taken from its slots, the drone and the cargo counted inbound at the requester). Keep sending
+  until the shortfall is covered or no supplier is left. In M5a each drone carries
+  min(items per drone, shortfall left, the supplier's stock); M5c adds the load modes.
+- Sending marks the supplier as a hub: `last_supply_tick = game.tick` (M6 uses it).
+- Remote: `dispatch()`.
+- Tests for M5a: give suppliers one docked drone and keep shortfalls to one drone's load, so M5c's load modes
+  don't change the results.
+
+### M5b: priorities and taking turns (issue #14 · part of #6 · `scripts/dispatcher.lua`)
+When there aren't enough drones for every shortfall:
+- Pads with a higher priority (0-255, default 50) are served first, all of them before any lower-priority pad.
+- Within one priority, pads take turns, one drone per pad per round, until no pad can get another drone. Within a
+  pad, its requests take turns the same way. The pad and request that go first rotate from one pass to the next.
+- Remote: `set_priority(unit_number, p)`; `pad()` reports `priority`.
+
+### M5c: loads and the automatic pass (issue #15 · part of #6 · `scripts/dispatcher.lua`)
+- How much each drone carries depends on the **supplier's** mode:
+  - "fill" (`set_fill(unit, true)`): full drones, min(items per drone, shortfall left, stock).
+  - "spread" (the default): the shortfall is split over the supplier's docked drones, but a load is never less than
+    10% of a full load (at least 1 item): load = min(items per drone, max(10% of items per drone,
+    ceil(shortfall / docked drones))), worked out once per request when its first drone is loaded. Each drone then
+    carries min(load, shortfall left, stock).
+- The dispatch pass runs by itself every 60 ticks (remote `dispatch()` still runs one at once).
+- Remote: `set_fill(unit_number, bool)`; `pad()` reports `fill`.
 
 ### M6: rebalancing (issue #7 · `scripts/rebalancing.lua`)
 Every 300 ticks: pads that aren't hubs keep 2 drones and send the rest, empty, to the nearest hubs with free slots

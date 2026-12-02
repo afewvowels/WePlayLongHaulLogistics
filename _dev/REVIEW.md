@@ -581,3 +581,10 @@ airborne, load, and both finish.
   branch. `process_launches` now drains dead-destination jobs right before it calls `launch_next`, in the same tick,
   so this branch can't run anymore. Either delete it, or keep it and add a one-line comment saying it's only a
   safety net. Don't change behaviour.
+
+## The user — 2026-12-02 — decision after M4
+
+- R38 (from D6, blocking, fix at the start of M5a): rotating a pad must not re-plan drones that are already inbound
+  (D6, which overrides R31). Remove the two `flights.repath_to(id)` calls from control.lua's rotate handlers, and delete
+  `flights.repath_to` if nothing else uses it. `pads.on_rotate` may keep returning the pad id. Arrival is looked up by pad
+  id, so inbound drones still land at the rotated pad, along their old approach.

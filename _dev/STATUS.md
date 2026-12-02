@@ -12,7 +12,9 @@ Started: 2026-12-02
 | M2 | #3 | done (attempt 2: review fixes R6–R10, run 1) | `RESULT: M2 PASSED` (pass=92 fail=0 pending=11) |
 | M3 | #4 | done (attempt 2: review fixes R13–R15, run 1) | `RESULT: M3 PASSED` (pass=103 fail=0 pending=0) |
 | M4 | #5 | done (attempt 2: review fixes R19, R21-surface, R22, R23 + nits R29-R31) | `RESULT: M4 PASSED` (pass=128 fail=0 pending=0) |
-| M5 | #6 | not started | |
+| M5a | #13 | not started | |
+| M5b | #14 | not started | |
+| M5c | #15 | not started | |
 | M6 | #7 | not started | |
 | M7 | #8 | not started | |
 | M8 | #9 | not started | |
