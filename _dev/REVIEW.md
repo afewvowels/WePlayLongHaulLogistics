@@ -619,24 +619,40 @@ the earlier parity ruling.
   and supplier eligibility current after each successful load, and recalculate
   affected request shortfalls, including requests initially covered by local
   stock, before finishing the pass. The v1 cache has the same behavior. Claude
-  should resolve that parity conflict explicitly against M5a's supplier rule.
+  should resolve that parity conflict explicitly against M5a's supplier rule. — DONE (M5a)
+  (first half fixed via R46, see that item; second half — recalculating requester
+  shortfalls mid-pass — ruled not needed by Claude's saved review note: the next pass
+  recomputes every shortfall from live counts (every 60 ticks once M5c), v1 behaviour.)
 - R40 (nit, optional). `scripts/pads.lua`, `pads.register_pad`, and
   `scripts/dispatcher.lua`, `send_one_drone`. A pad that has never supplied
   starts with `last_supply_tick = 0`. The v1 hub predicate treats any non-nil
   timestamp within the hub window as a recent supply. Porting it as written in
   M6 would classify untouched pads as hubs for the first five minutes. Use an
   unset timestamp for pads that have never supplied, and account for existing
-  v2 zero defaults when wiring up the hub predicate.
+  v2 zero defaults when wiring up the hub predicate. — DONE (M5a) (`pads.register_pad`
+no longer pre-fills `last_supply_tick = 0`; the field stays nil until the first
+supply (dispatcher's write is unchanged). grep: nothing else reads the field in
+M5a code; M6's hub predicate must be `data.last_supply_tick and game.tick -
+data.last_supply_tick < C.HUB_MEMORY` (nil = not a hub) — noted in STATUS.)
 - R41 (test, for Claude). `M5a.lua`, S8/S9 exercise static top-up eligibility.
   Add the two-supplier network from R39. Assert that only the nearer supplier
   queues while the farther one keeps its cargo and drone. Also exercise a
   request initially covered by that network's stock when a different delivery
-  exports it during the pass.
+  exports it during the pass. — REPLY: test-file item (read-only for the implementer,
+  WORKFLOW ownership table); left with the reviewer/user along with Claude's split ruling.
+  Note for whoever extends it: the R46 fix was verified by a throwaway probe (built,
+  run, deleted) of exactly the first-half scenario — both suppliers docked one drone,
+  50 items each, one roboport network, off-network requester of 100 — which FAILS on
+  the unpatched dispatcher and PASSES with it.
 - R42 (test, for Claude). `M5a.lua`, S11 and S13. A dispatcher that uses each
   supplier at most once per pass passes both scenarios. Add a supplier with
   two docked drones whose stock can fill two drones at the payload limit,
   and request exactly two payloads. Assert two separate queued jobs, two
-  inbound drones, and the exact total cargo removed after one dispatch.
+  inbound drones, and the exact total cargo removed after one dispatch. — REPLY:
+  test-file item (read-only for the implementer); left with the reviewer/user. (Claude
+  agreed. The current dispatcher already re-uses one supplier per pass — the while loop
+  in `dispatch` keeps calling `find_supplier`, which returns the same supplier while it
+  still has drones+stock — but no M5a test exercises two drones on one supplier.)
 - R43 (test, for Claude). `M5a.lua`, S12 and S13. All positive requests use
   normal quality and unit section multipliers, and S12 uses distinct items
   across the two sections. This misses inactive sections, scaled counts,
@@ -647,19 +663,26 @@ the earlier parity ruling.
   exact-quality request through queueing and landing. The local API describes
   nil compiled quality as any quality. The v1 normalization to normal remains
   in `requested_items` (U26), so resolve the intended wildcard behavior before
-  asserting an expectation for that case.
+  asserting an expectation for that case. — REPLY: test-file item (read-only for the
+  implementer); left with the reviewer/user with Claude's partial ruling (repeated-item +
+  multiplier + inactive-section checks yes, quality part no — base-only, U26; R47 comment
+  fixed to say nil means any quality, treated as normal like v1).
 - R44 (test, for Claude). `M5a.lua`, S5. The staging step discards the
   `send()` return and the airborne check uses the global flight count.
   Capture the successful send and require a one-flight increase from an
   isolated baseline, a transition from one queued job to zero at s5a, and
   the one inbound reservation at r5 with no cargo landed. An unrelated flight
-  can currently satisfy the airborne assertion.
+  can currently satisfy the airborne assertion. — REPLY: test-file item (read-only for
+  the implementer); left with the reviewer/user (Claude agreed — cheap tightening).
 - R45 (test, for Claude). `M5a.lua` never observes the hub timestamp, so
   deleting the write in `send_one_drone` would pass. Cover this through M6
   behavior by comparing a pad that successfully supplied with an otherwise
   equivalent unused pad, then checking that hub treatment expires at the
   five-minute boundary. This can use the public behavior without expanding
-  the M5a remote interface.
+  the M5a remote interface. — REPLY: test-file item (read-only for the implementer);
+  left with the reviewer/user (Claude: belongs to M6's test — the write itself is in
+  `send_one_drone`, and with R40 done `last_supply_tick` is now nil-until-first-supply,
+  which is what the M6 hub predicate needs).
 
 ## Claude — 2026-12-02 — after M5a (saved by the orchestrator)
 _The reviewer couldn't write this file, so the orchestrator copied its reply here unchanged. Treat it exactly like a normal review._
@@ -698,10 +721,22 @@ Codex items: I agree with the first half of R39 (blocking, scoped in R46 below) 
   network and whose `pass.local_counts[id][need.key]` is cached, subtract `removed` from it, with a floor of 0. Then, if
   that pad requests `need.key` (`request_lookup`) and its count is now ≤ 0, set `pass.stock[id][need.key] = 0`. Do this
   arithmetically. Don't re-read `get_item_count`, so it doesn't matter when the engine updates network totals. Don't
-  touch requester shortfalls (R39's second half isn't needed).
+  touch requester shortfalls (R39's second half isn't needed). — DONE (M5a) (`send_one_drone`
+  now calls a new `invalidate_network` after `removed > 0`: it takes `pass_network(pass, supplier)`
+  (returns early on `false`), and for every other same-surface pad whose `pass.net[id]` is that
+  network and whose `pass.local_counts[id][need.key]` is cached, subtracts `removed` with a floor
+  of 0; if the pad requests `need.key` (`request_lookup`) and the corrected count is ≤ 0 it sets
+  `pass.stock[id][need.key] = 0` (creating the stock sub-table if needed). Purely arithmetic, no
+  `get_item_count` re-read; the supplier itself is skipped (its chest and the network both dropped
+  by `removed`, so its outside count is unchanged — and its own stock entry is already decremented).
+  Requester shortfalls not recomputed mid-pass, per the ruling. Throwaway probe (scratch, deleted):
+  R39's exact scenario — two requesting suppliers with 50 each on one roboport network, off-network
+  pad requests 100: with the fix only the nearer ships, the farther keeps 50+1 drone, r counts 1
+  inbound; on the unpatched code the same probe FAILS (both ship), confirming the bug and the fix.)
 - R47 (nit, optional): scripts/dispatcher.lua, the comment above `requested_items`. It says "`quality` nil means
   normal". The 2.1.25 API says nil means *any* quality. The code's mapping to "normal" is fine (v1 parity, U26), but
-  the comment should say "nil (any quality) is treated as normal, like v1".
+  the comment should say "nil (any quality) is treated as normal, like v1". — DONE (M5a)
+(comment above `requested_items` rewritten; code unchanged)
 
 Answers to the UNSURE items:
 - U24: (a) Yes. A circuit "Set requests" section is a request, and dispatching on it matches v1. M8 only has to keep

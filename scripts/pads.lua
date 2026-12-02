@@ -94,7 +94,10 @@ function pads.register_pad(entity)
     queue = {},
     inbound = {},
     inbound_drones = 0,
-    last_supply_tick = 0,
+    -- R40: deliberately NOT 0. v1's hub predicate counts any non-nil timestamp in
+    -- the window as a recent supply; a 0 default would make a never-supplied pad a
+    -- hub for the first five minutes of the game. nil = never supplied, and M6's
+    -- hub check must treat nil as "not a hub".
     next_launch_tick = 0,
     read_stats = true,
     stat_signals = default_stat_signals(),

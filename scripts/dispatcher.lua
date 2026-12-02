@@ -46,7 +46,9 @@ end
 -- requests, drone filters skipped (bots deliver no drones — M3 strips the
 -- request, but the dispatcher must also ignore one set the same tick, S4).
 -- A CompiledLogisticFilter carries the engine's own totals: `count` is the
--- requested amount (min × section multiplier), `quality` nil means normal.
+-- requested amount (min × section multiplier); a nil `quality` means ANY quality
+-- in the API, and is treated as "normal" here, like v1 (U26: base-only mod;
+-- revisit if the quality mod becomes a supported configuration).
 local function requested_items(entity)
   local point = entity.get_requester_point()
   local result = {}
@@ -173,6 +175,36 @@ local function find_supplier(pass, need, candidates)
   return best, best_have
 end
 
+-- R46: after a load, the cargo has left the supplier's LOGISTIC NETWORK, so every
+-- other pad on that network now has `removed` less stock outside its own pad than
+-- its cached local_count says. Without this, two outpost pads on one network that
+-- each request and hold the item can both ship it out (the second one still looks
+-- top-up-eligible), which SPEC M5a forbids. Fixed arithmetically — no re-read of
+-- get_item_count, so the engine's network-total timing doesn't matter. The
+-- supplier's own count needs nothing: its chest and the network both dropped by
+-- `removed`, so "outside the pad" is unchanged. Requester shortfalls are NOT
+-- recomputed mid-pass (Claude's R39 ruling: the next pass recomputes from live
+-- counts, like v1).
+local function invalidate_network(pass, supplier, need, removed, candidates)
+  local net = pass_network(pass, supplier)
+  if not net then return end -- a supplier with no network tops up nothing
+  for _, other in pairs(candidates) do
+    if other ~= supplier and pass.net[other.id] == net then
+      local counts = pass.local_counts[other.id]
+      local left = counts and counts[need.key]
+      if left then
+        left = math.max(0, left - removed)
+        counts[need.key] = left
+        if left <= 0 and request_lookup(pass, other)[need.key] then
+          -- requests the item and its network can no longer top it up: no supplier
+          pass.stock[other.id] = pass.stock[other.id] or {}
+          pass.stock[other.id][need.key] = 0
+        end
+      end
+    end
+  end
+end
+
 -- Load one drone for a need, exactly like send() queues a job: cargo out of
 -- the supplier, one docked drone, the job on the supplier's runway, drone and
 -- cargo counted inbound at the requester. Returns true if a drone was sent.
@@ -190,6 +222,7 @@ local function send_one_drone(pass, need, candidates)
     return false
   end
   pass.stock[supplier.id][need.key] = have - removed
+  invalidate_network(pass, supplier, need, removed, candidates)
   supplier.last_supply_tick = game.tick -- sending makes a pad a hub (M6)
   need.shortfall = need.shortfall - removed
   return true

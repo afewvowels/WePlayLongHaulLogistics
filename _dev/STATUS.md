@@ -12,7 +12,7 @@ Started: 2026-12-02
 | M2 | #3 | done (attempt 2: review fixes R6–R10, run 1) | `RESULT: M2 PASSED` (pass=92 fail=0 pending=11) |
 | M3 | #4 | done (attempt 2: review fixes R13–R15, run 1) | `RESULT: M3 PASSED` (pass=103 fail=0 pending=0) |
 | M4 | #5 | done (attempt 2: review fixes R19, R21-surface, R22, R23 + nits R29-R31) | `RESULT: M4 PASSED` (pass=128 fail=0 pending=0) |
-| M5a | #13 | done (attempt 1, run 1; R38/R37 fixed first) | `RESULT: M5a PASSED` (pass=168 fail=0 pending=0) |
+| M5a | #13 | done (attempt 2: review fixes R46, R40, R47 + R39 split; R38/R37 in attempt 1) | `RESULT: M5a PASSED` (pass=168 fail=0 pending=0) |
 | M5b | #14 | not started | |
 | M5c | #15 | not started | |
 | M6 | #7 | not started | |
@@ -22,6 +22,55 @@ Started: 2026-12-02
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M5a review 1 fixes (2026-12-02, attempt 2)
+Fixed the open items from the after-M5a reviews (Codex R39–R45, Claude R46/R47). Files
+touched: `scripts/dispatcher.lua`, `scripts/pads.lua` (one field default), REVIEW.md
+markers, this file. No tests touched, no new event registrations, no locale.
+- R46 (blocking): `send_one_drone` now calls a new `invalidate_network(pass, supplier,
+  need, removed, candidates)` after every successful load. It takes
+  `pass_network(pass, supplier)` (skips a supplier with no network), and for each other
+  same-surface pad whose `pass.net[id]` is that network and whose
+  `pass.local_counts[id][need.key]` is cached, subtracts `removed` (floor 0); if that pad
+  requests `need.key` (`request_lookup`) and the corrected count is ≤ 0 it sets
+  `pass.stock[id][need.key] = 0`. Purely arithmetic — no `get_item_count` re-read, so the
+  engine's network-total timing is irrelevant. The supplier itself is skipped by design:
+  its chest and the network both drop by `removed`, so "network outside the pad" is
+  unchanged for it (its own stock entry is already decremented by the existing line).
+  Requester shortfalls are NOT recomputed mid-pass, per Claude's ruling on R39's second
+  half (the next pass recomputes from live counts; v1 parity). One implementation choice:
+  `pass.stock[id]` may not exist yet for a swept pad, so the code creates the sub-table
+  before setting 0 — equivalent because such a pad (requests the item, network holds 0
+  outside it) would compute `stock_of` = 0 anyway.
+  Evidence: throwaway probe in the scratch dir (folder `m5aprobe/`, deleted after use)
+  with R39's exact scenario — roboport network holding ONLY two requesting supplier pads,
+  50 iron-plate and one docked drone each; off-network pad requests 100. On the patched
+  code: 5/5 PASS (only nearer pA ships; farther pB keeps 50 + its drone; r has exactly 1
+  inbound drone; a fresh-cache second pass ships nothing). Stashing dispatcher.lua and
+  re-running: the same probe FAILS exactly as R39 predicts (both ship, 100 double-sent),
+  so the bug was real and the fix is what closes it.
+- R39 (Codex): marked DONE via R46 (first half); the second half (recalculate affected
+  request shortfalls mid-pass) ruled not needed by Claude's saved review — recorded in
+  the item's `— DONE` marker.
+- R40 (nit): `pads.register_pad` no longer pre-fills `last_supply_tick = 0` — the field
+  stays nil until the pad's first supply (dispatcher write unchanged; grep: no other
+  reader in the mod). FORWARD NOTE for M6: the hub predicate must be
+  `data.last_supply_tick and game.tick - data.last_supply_tick < C.HUB_MEMORY` (nil =
+  never supplied = not a hub). (M2's "pre-filled M3+ storage fields so later milestones
+  need no migration code" still holds for every OTHER field; nil is a valid absent field,
+  so no migration is needed for this one either.)
+- R41–R45 (test items): marked `— REPLY` — tests are read-only for the implementer
+  (WORKFLOW ownership table); left with the reviewer/user with the relevant Claude
+  rulings noted. (R42: the current code already re-uses one supplier per pass — the
+  dispatch while-loop calls `find_supplier` again, which returns the same pad while it
+  still has drones and stock — but no official test exercises two docked drones on one
+  supplier.)
+- R47 (nit): comment above `requested_items` rewritten: API-nil `quality` means ANY
+  quality; treated as "normal" here like v1 (U26). Code unchanged.
+- ftest `--milestone M5a`, run 1 after the fixes: `RESULT: M5a PASSED` (pass=168
+  fail=0 pending=0); re-run on the final tree (post-marker edits, code identical):
+  `RESULT: M5a PASSED` (pass=168 fail=0 pending=0). No error/warning/traceback lines in
+  factorio-current.log outside `[TEST]` lines.
 
 ### M5a (2026-12-02, attempt 1)
 Open review items first: R38 (blocking, D6) — removed both `flights.repath_to(id)`
@@ -607,6 +656,9 @@ behavior and accept plain-table writes.
     pads/surfaces is unspecified, which the M5a tests can't notice (one item per scenario)
     and which M5b replaces with priority + rotating round-robin. The M5b rewrite should
     reuse `find_supplier`/`stock_of`/`remote_shortfall` as-is (they are v1's).
+    (U24–U27 resolved by Claude's after-M5a review: U24 (a)/(b) confirmed, U25 merging
+    kept for M5b, U26 "normal" mapping kept (R47 only fixed the comment), U27 M5b will
+    replace the order — reuse the three helpers.)
 
 ## Resolved
 - (M3) U11: done — `scripts/remote.lua` now takes `capacity`/`payload` from
