@@ -10,7 +10,7 @@ Started: 2026-12-02
 | M0 | #1 | done (attempt 1, run 2) | `RESULT: M0 PASSED` (pass=19 fail=0 pending=51) |
 | M1 | #2 | done (attempt 1, run 1) | `RESULT: M1 PASSED` (pass=77 fail=0 pending=21) |
 | M2 | #3 | done (attempt 2: review fixes R6–R10, run 1) | `RESULT: M2 PASSED` (pass=92 fail=0 pending=11) |
-| M3 | #4 | not started | |
+| M3 | #4 | done (attempt 1, run 1) | `RESULT: M3 PASSED` (pass=103 fail=0 pending=0) |
 | M4 | #5 | not started | |
 | M5 | #6 | not started | |
 | M6 | #7 | not started | |
@@ -20,6 +20,45 @@ Started: 2026-12-02
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M3 (2026-12-02, attempt 1)
+- Open review items first: R11 (`pads.on_rotate` skips pads marked
+  `to_be_deconstructed()` — api.py confirms the method) and R12 (read_sections
+  comment rewritten to the shared-logistic-group reason; code untouched). Both
+  marked DONE in REVIEW.md. Only these two lines of pads.lua changed.
+- `scripts/docking.lua` (new, the M3 module; registers no events itself, rule 7):
+  - Tier: `docking.tier_for(force)` reads `storage.force_tier[force.index]`;
+    `compute_tier` checks `force.technologies[wp-long-haul-cargo-capacity-1/-2]
+    .researched` (two direct lookups, tier 0/1/2). `capacity_for` =
+    `TIERS[tier].slots * DRONE_STACK` (20/30/40), `payload_for` = grams
+    (100000/250000/500000) — SPEC "Numbers".
+  - `docking.on_research_event`: drops the force's cache entry (the research
+    events carry `research`, not `force` — used `event.research.force`; the two
+    reset events carry `force`; anything else clears the whole table).
+  - `docking.update()` (every 30 ticks, control.lua): per pad — refresh the tier
+    cache (see U16 backstop), `dock_drones`: `inv.remove({name=DRONE,
+    count=room})` reports what it actually took, so `data.drones` can't drift;
+    extras stay in the inventory. `strip_drone_requests`: for every **manual**
+    section, collect slot indices whose `filter.value.name` is the drone item,
+    `clear_slot` them after the iteration, and draw the flying text
+    (`rendering.draw_text`, `time_to_live = 180`, only when something was
+    stripped). The circuit-controlled section (is_manual false) is left alone —
+    M8 covers circuit requests ("drone signals must not become requests").
+- `scripts/remote.lua`: `pad()` now returns real `capacity`/`payload` from
+  docking (U11 resolved), 0 only if the pad's entity ref is dead.
+- `control.lua`: requires constants + docking; adds `on_nth_tick(30,
+  docking.update)` and one grouped registration of the four research-family
+  events → `docking.on_research_event`. Still the only registering file (rule 7).
+- `locale/en/locale.cfg`: APPENDED one placeholder key
+  `wp-long-haul.drones-not-requestable` (D3: reviewer rewrites the text).
+- No M4 behaviour started (queue/flights untouched; `pad_contents` in pads.lua
+  already carried the docked drones, now with real values — that is what the
+  [M3] mining/spilling checks exercise).
+- ftest `--milestone M3`, run 1: `RESULT: M3 PASSED` (pass=103 fail=0
+  pending=0 — every [M0]-[M3] check green: docking 20/5 split, tier 2 → 30
+  capacity + leftover drones docking after `tech.researched = true`, request
+  stripping, 25 drones back from mining, 7 spilled by a dying pad, helpers and
+  registry cleanup unchanged). No error/warning lines in factorio-current.log.
 
 ### M2 review 1 fixes (2026-12-02, attempt 2)
 R4/R5 were already marked done. Fixed the whole after-M2 review; only `scripts/pads.lua`
@@ -253,12 +292,35 @@ behavior and accept plain-table writes.
 14. U14 (M2 review) — probe surprise: 2.x group sections DO carry scriptable filters
     (`add_section("logistics")` then `set_slot` stored the filter), contradicting the
     inherited v1 comment "group sections carry no scriptable filters" that still gates
-    `read_sections`. Left unchanged (out of review scope; semantics of a filter on a group
-    section are unclear — the GUI treats the group itself as the filter). If the desktop
-    check shows a group section with real requests losing them on rotation, fix in M3 or
-    drop the `group == ""` condition.
+    `read_sections`. Left unchanged (out of review scope; semantics of a filter on a
+    group section are unclear — the GUI treats the group itself as the filter). If the
+    desktop check shows a group section with real requests losing them on rotation, fix
+    in M3 or drop the `group == ""` condition.
+15. U15 (M3) — `strip_drone_requests` clears drone filters from ALL manual sections,
+    including named-group ones. Per U14/R12 a group section's filters live in the
+    force-wide shared logistic group, so clearing a pad's drone slot there also removes
+    that drone request for every other point using the group. Deliberate: "bots must
+    never deliver drones" is the invariant, and the alternative (skip group sections)
+    leaves a hole. Non-drone filters in the group are untouched (only drone slots are
+    cleared). The test only exercises an ungrouped section — desktop check: a pad whose
+    manual section uses a named group with drones + other items loses only the drone.
+16. U16 (M3) — the tier cache follows SPEC (`storage.force_tier`, reset on research
+    events) but `docking.update` ALSO refreshes it from `force.technologies` every
+    30-tick pass — only two direct lookups, so the cache can never go stale by more
+    than one pass even if a research event is missed. Reason: the api.py field list for
+    `on_research_finished`/`on_research_reversed` shows only `research`/`by_script`
+    (no `force` — I used `event.research.force`), and the test researches by setting
+    `.researched = true` from script; I did not want to bet the milestone on the event
+    firing for script-research. If the reviewer wants strict event-only invalidation,
+    delete the one refresh line in `docking.update`.
+17. U17 (M3) — docked drones are a plain count (`data.drones`); `inv.remove` without a
+    quality key decides which qualities it consumes (not probed), and mixed qualities
+    would dock as identical drones. Matches the SPEC storage sketch and v1 (no quality);
+    if M4+ cargo needs per-quality drone slots, that is the point to revisit.
 
 ## Resolved
+- (M3) U11: done — `scripts/remote.lua` now takes `capacity`/`payload` from
+  `scripts/docking.lua`; pads.lua itself stayed M2-scoped.
 - (M1) U1: placeholders are gone — `data.lua` was rewritten with the real M1 prototypes, which is
   what R1 asked for; the "M0 needs placeholders" problem never recurs from here (the file will
   always define at least the placer + pads + helpers from M1 on).

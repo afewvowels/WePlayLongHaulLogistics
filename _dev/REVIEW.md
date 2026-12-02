@@ -170,7 +170,9 @@ Answers to the UNSURE items:
 - R11 (nit, optional): scripts/pads.lua `pads.on_rotate` / `rotate_pad`. Rotating a pad that is marked for deconstruction
   replaces it with an unmarked one, so the deconstruction order quietly disappears. Its robots get redirected and
   the player has to mark it again. Simplest fix: in `on_rotate`, `if selected.to_be_deconstructed() then return end`.
-  The game doesn't rotate entities that are marked for deconstruction either.
+  The game doesn't rotate entities that are marked for deconstruction either. — DONE (M3)
+  (on_rotate now also requires `not selected:to_be_deconstructed()` before rotating)
 - R12 (nit, optional): scripts/pads.lua `read_sections`. The comment "group sections carry no scriptable filters" is wrong
   (your U14 probe shows they do). Change it to say why the filters are skipped: they belong to the shared logistic group,
-  and `add_section(group)` restores them. Don't change the code.
+  and `add_section(group)` restores them. Don't change the code. — DONE (M3) (comment
+  rewritten to explain the shared-group reason; code untouched)

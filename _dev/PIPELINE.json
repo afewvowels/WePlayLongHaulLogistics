@@ -44,7 +44,7 @@
     },
     "M2": {
       "title": "building, removing, rotating (issue #3 \u00b7 `scripts/pads.lua`)",
-      "phase": "review",
+      "phase": "done",
       "attempts": 1,
       "review_rounds": 2,
       "escalations": 0,
@@ -58,13 +58,15 @@
     "M3": {
       "title": "drone slots and research tiers (issue #4 \u00b7 `scripts/docking.lua`)",
       "phase": "implement",
-      "attempts": 0,
+      "attempts": 1,
       "review_rounds": 0,
       "escalations": 0,
-      "last_ftest": "",
-      "base_commit": "",
+      "last_ftest": "RESULT: M3 PASSED",
+      "base_commit": "f3910166e0e02a327680257972b6720cd22777c2",
       "lane_notes": [],
-      "verdict_misses": 0
+      "verdict_misses": 0,
+      "gh_started": true,
+      "agent_errors": 0
     },
     "M4": {
       "title": "flights (issue #5 \u00b7 `scripts/flights.lua`)",
@@ -134,6 +136,9 @@
     }
   },
   "events": [
+    "2026-12-02 14:47  M3: junior exited 0; orchestrator ftest -> RESULT: M3 PASSED",
+    "2026-12-02 14:41  M3: junior attempt 1/5",
+    "2026-12-02 14:41  M2: VERDICT APPROVED",
     "2026-12-02 14:39  M2: review round 2 by claude",
     "2026-12-02 14:39  M2: junior exited 0; orchestrator ftest -> RESULT: M2 PASSED",
     "2026-12-02 14:29  M2: junior attempt 1/5 (fixing review items)",

@@ -2,7 +2,9 @@
 -- SPEC rule 7: this is the only file that registers events. Later milestones require their
 -- modules here and route one handler per event into them.
 
+local C = require("scripts.constants")
 local pads = require("scripts.pads")
+local docking = require("scripts.docking")
 local mod_remote = require("scripts.remote")
 
 -- Create the storage tables from SPEC "Storage" if they are missing. Idempotent so
@@ -51,6 +53,19 @@ script.on_event(defines.events.on_object_destroyed, pads.on_object_destroyed)
 -- Rotate a placed pad under the cursor with R / Shift+R (custom inputs, M1).
 script.on_event("wp-long-haul-rotate", function(event) pads.on_rotate(event, false) end)
 script.on_event("wp-long-haul-reverse-rotate", function(event) pads.on_rotate(event, true) end)
+
+-- Drone slots, tiers and request stripping (M3) ----------------------------------------
+-- Every 30 ticks: dock inventory drones into the pad's slots up to the force's
+-- research tier capacity, and strip drone filters from manual logistic sections.
+script.on_nth_tick(C.BOOKKEEPING_INTERVAL, docking.update)
+
+-- Any research event resets the per-force tier cache (SPEC M3).
+script.on_event({
+  defines.events.on_research_finished,
+  defines.events.on_research_reversed,
+  defines.events.on_force_reset,
+  defines.events.on_technology_effects_reset,
+}, docking.on_research_event)
 
 -- The `wp-long-haul` remote interface (D1). Registered at script-load time so it also
 -- exists after save loads, not only right after on_init.

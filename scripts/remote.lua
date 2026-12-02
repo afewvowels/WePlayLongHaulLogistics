@@ -4,20 +4,22 @@
 
 local C = require("scripts.constants")
 local pads = require("scripts.pads")
+local docking = require("scripts.docking")
 
 local M = {}
 
 -- SPEC M2: nil if not a registered pad, else the pad's state table.
--- capacity/payload come from docking.lua in M3; before that they read 0.
+-- capacity/payload come from docking.lua since M3 (SPEC "File layout").
 function M.pad_info(unit_number)
   local data = pads.data_for_unit(unit_number)
   if not data then return nil end
+  local force = data.entity and data.entity.valid and data.entity.force or nil
   return {
     id = data.id,
     direction = data.direction,
     drones = data.drones or 0,
-    capacity = 0,
-    payload = 0,
+    capacity = force and docking.capacity_for(force) or 0,
+    payload = force and docking.payload_for(force) or 0,
     queue = data.queue and #data.queue or 0,
     inbound_drones = data.inbound_drones or 0,
     priority = data.priority or C.DEFAULT_PRIORITY,

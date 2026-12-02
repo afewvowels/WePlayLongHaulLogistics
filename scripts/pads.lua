@@ -277,7 +277,11 @@ local function read_sections(entity)
   for _, section in pairs(point.sections) do
     if section.is_manual then
       local entry = { group = section.group, active = section.active, multiplier = section.multiplier, filters = {} }
-      if section.group == "" then -- group sections carry no scriptable filters
+      -- Filters are skipped for named-group sections on purpose (R12): they belong to
+      -- the shared force-wide logistic group, not the section, and `add_section(group)`
+      -- on the new pad brings the same group (and its filters) back. Writing them with
+      -- set_slot would touch the shared group and affect every other entity using it.
+      if section.group == "" then
         for index, filter in pairs(section.filters) do
           if filter.value then entry.filters[index] = filter end
         end
@@ -415,7 +419,9 @@ function pads.on_rotate(event, reverse)
 
   local selected = player.selected
   local data = pads.get_data(selected)
-  if data and selected.force == player.force then
+  -- R11: the game doesn't rotate entities marked for deconstruction, and swapping a
+  -- marked pad would silently drop the order and redirect its robots.
+  if data and selected.force == player.force and not selected:to_be_deconstructed() then
     rotate_pad(data, reverse)
   end
 end
