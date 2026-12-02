@@ -238,3 +238,47 @@
 - Split row 2 back into two checks, one for the first 5 + 5 split and one for the 8 refill drones. Print the measured H2a and H2b numbers in the check text so the implementer can see which half failed.
 - Add the `t.log` of H2a's `inbound_drones` just before the refill `rebalance()`.
 
+## From: Codex — 2026-12-02 — after M6 (first pass)
+- R69 (test, for Claude) — `M6.lua`, rows 1–3 and `received`.
+  The setup accepts an automatic pass completing the move before the
+  remote call, and the sum of docked and inbound drones hides whether
+  the drone was queued or launched immediately. Add a positive check
+  between automatic ticks. Confirm the source is above reserve before
+  calling remote rebalance, then on that same tick assert the source
+  lost exactly the number of jobs added to its queue, the hub's
+  docked count is unchanged, its inbound count increased by that
+  number, and flights() did not increase. Keep row 1's later landing check.
+- R70 (test, for Claude) — `M6.lua`, row 2, and
+  `scripts/rebalancing.lua`, `rebalance`. The refill covers reservations
+  across passes with one sender. A room snapshot reused for two senders
+  within the same pass could still pass. Give two outposts four spare
+  drones each and make one hub the nearest to both with five free slots.
+  Provide a farther hub with room and assert the first hub gets five,
+  the farther gets three, and both outposts keep two. Check totals so
+  the fixture works with either sender order.
+- R71 (test, for Claude) — `M6.lua`, rows 2 and 5, and
+  `scripts/rebalancing.lua`, `free_room`. All the hubs and senders use
+  the same tier-1 force. A hard-coded capacity of 30 or using the
+  sender's force for capacity would pass. On one surface put an
+  unresearched hub with 19 docked drones after priming nearest to a
+  tier-1 outpost with four spares. Give a farther eligible hub room.
+  Expect one inbound at the nearer hub and three at the farther hub.
+- R72 (test, for Claude) — `M6.lua`, row 6. The two samples accept
+  several wrong lifetimes, including an inclusive comparison at tick
+  18000, and neither hub supplies twice. Call rebalance at ages 17999
+  and 18000 with one-tick observations and assert the sender holds its
+  drones on the first tick and queues the surplus on the second.
+  Include a second supply from that pad before its original deadline
+  and measure both ages from that later supply. Verify the pad also
+  retains its drones at the original deadline.
+- R73 (test, for Claude) — `M6.lua`, row 7. Five-tick polling with the
+  290–320 acceptance window can accept a 299- or 310-tick interval.
+  Observe each transition every tick around the scheduled pass and
+  assert that the two observed ticks are exactly 300 ticks apart.
+  Account for a fixed one-tick observation offset if the harness polls
+  before the mod's nth-tick handler.
+
+## Test ideas for later — M7a (from the test review, not blocking; for the test owner)
+- An implementation that shows `number = 0` instead of nil on an empty slot passes. SPEC allows either reading, so this doesn't block.
+- The upper side of the power threshold (just under 1 MJ) is still only covered by the 2 MJ case, as agreed.
+
