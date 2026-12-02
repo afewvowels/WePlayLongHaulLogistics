@@ -247,10 +247,53 @@ unless the row says otherwise. Wait for every supplier's drones to dock before i
 That's about 15 checks. Rows 1-4 check job and drone counts, not per-drone cargo (the remote interface doesn't
 show it); the totals and counts together tell spread and fill apart.
 
-### M6: rebalancing (issue #7 · `scripts/rebalancing.lua`)
-Every 300 ticks: pads that aren't hubs keep 2 drones and send the rest, empty, to the nearest hubs with free slots
-(nearest first, until all are placed). Remote: `rebalance()`.
+### M6: rebalancing (issue #7 · tests: junior · `scripts/rebalancing.lua`)
+Deliveries leave drones at the pads that receive them. Rebalancing sends spare drones back to the pads that supply.
+- **Hub**: a pad that supplied a delivery in the last 5 minutes (18000 ticks; `game.tick - last_supply_tick <
+  18000`). A pad that has never supplied is not a hub.
+- **One pass**, per surface: every pad that isn't a hub and has more than 2 docked drones keeps 2 and sends the rest,
+  empty, to hubs on the same surface: nearest hub first, as many as fit, then the next nearest, until all are placed
+  or no hub has room. A hub's room = drone capacity − docked drones − drones already flying to it. Each drone sent is
+  one empty job (kind "rebalance") on the pad's runway, counted inbound at the hub. Hubs keep all their drones.
+  Empty drones launch without power (M4).
+- The pass runs by itself every 300 ticks. Remote: `rebalance()` runs one at once.
 
+**Test plan for M6** (written by the planner; the test-writer builds exactly these).
+
+General setup: research Cargo capacity 1 (30 drones per pad). Every pad is a pad prototype built with
+`create_entity{..., raise_built = true}` at the positions below, and nothing is ever powered, so deliveries stay
+queued on their runways while empty rebalance drones still fly. **Making a hub:** give hub H 10 wood and its drones,
+wait until they're docked, then set its requester Q (next to H) to request 10 wood and call `dispatch()` in the same
+tick. H queues one delivery, so it has one docked drone fewer, and it's a hub from that tick. Every hub has its own
+Q, and each Q's nearest wood is its own hub's, so no other pad gets involved.
+
+**What a hub "received"** = its `inbound_drones` + its docked drones − its docked drones right after it became a
+hub. Measure it right after the scenario's `rebalance()` call. It counts drones in the air and drones that have
+landed, so it doesn't matter whether an automatic pass ran first.
+
+Run the scenarios in this order; the timings of 5 and 6 depend on it.
+
+| Pad | Position | Pad | Position | Pad | Position |
+|---|---|---|---|---|---|
+| O1 | (-70, -70) | H1a, Q1a | (-60, -70), (-60, -62) | H1b, Q1b | (-84, -58), (-90, -50) |
+| O2 | (0, -70) | H2a, Q2a | (10, -70), (10, -62) | H2b, Q2b | (-12, -58), (-18, -50) |
+| O3 | (70, -70) | N3 | (78, -70) | H3, Q3 | (60, -58), (54, -50) |
+| H4, Q4 | (-70, 10), (-70, 18) | H4b, Q4b | (-58, 10), (-58, 18) | | |
+| O5 | (70, 10) | H5, Q5 | (80, 10), (80, 18) | H5x, Q5x | (70, 10), (70, 18) on a second surface |
+| H6, Q6 | (-70, 75), (-70, 83) | H6b, Q6b | (-55, 75), (-55, 83) | | |
+| O7 | (60, 75) | H7, Q7 | (70, 75), (70, 83) | | |
+
+| # | Rule | Setup | Do | Expect |
+|---|---|---|---|---|
+| 5 | No hub with room on this surface: nothing moves (runs FIRST, before any other hub exists) | H5: 31 drones, made a hub, then wait until it shows 30 docked again (full). H5x on a second surface: 3 drones, made a hub there by its own Q5x. Only then give O5 6 drones and wait until they're docked. | `rebalance()` | O5: 6 docked, 0 jobs queued. Then remove O5 (`t.remove`) so it can't send drones to later scenarios. |
+| 1 | A non-hub keeps 2 and sends the rest to the nearest hub | H1a and H1b: 3 drones each, both made hubs. Then O1: 7 drones, docked. | `rebalance()` | O1: 2 docked. H1a received 5. H1b received 0. |
+| 2 | Nearest hub first, as many as fit, then the next | H2a: 26 drones, made a hub (25 docked, so room 5). H2b: 3 drones, made a hub. Then O2: 12 drones, docked. | `rebalance()` | O2: 2 docked. H2a received 5. H2b received 5. |
+| 3 | A pad that never supplied is not a hub | N3: no drones, never supplies. H3: 3 drones, made a hub. Then O3: 6 drones, docked. | `rebalance()` | O3: 2 docked. H3 received 4. N3: 0 docked and 0 inbound. |
+| 4 | Hubs keep all their drones | H4: 10 drones, made a hub (9 docked). H4b: 3 drones, made a hub. | `rebalance()` | H4: 9 docked, 1 job queued (its delivery). H4b: received 0. |
+| 7 | The pass runs by itself every 300 ticks | O7: 5 drones, docked. Then H7: 3 drones, made a hub. Never call `rebalance()`. | Poll every 5 ticks until O7 shows 2 docked (call that tick T1; FAIL if that takes more than 310 ticks after H7 became a hub). Then put 3 drones into O7's chest. | O7 is back to 5 docked by T1 + 60 and still has 5 on every poll until T1 + 290 (one check). O7 is down to 2 docked again by T1 + 320 (a second check). |
+| 6 | Hub status ends 5 minutes after the last supply (runs LAST) | First remove every pad from the earlier scenarios (`t.remove`, second surface included) and wait until `flights() == 0`, so no old hub can expire into this one. Then H6: 10 drones, made a hub at tick T (9 docked). H6b: 3 drones, made a hub at T + 1000. | `rebalance()` at T + 17000, and again at T + 18060 | At T + 17000: H6 has 9 docked and 1 job queued (still a hub: it keeps its drones). At T + 18060: H6 has exactly 2 docked (no longer a hub) and H6b received 7. |
+
+About 14 checks. Give `test.ticks` about 21000: scenario 6 waits 18000 ticks on its own.
 ### M7: pad panel (issue #8 · `scripts/gui.lua`)
 A relative GUI frame `wp_long_haul_panel` anchored to `container_gui` for the pad prototypes, opened with the pad and
 removed on close. Shows drone count, traffic, power, network and hub/outpost role; drone slot buttons; a priority

@@ -1,0 +1,1051 @@
+
+<!-- archived after M5c -->
+## Claude — 2026-12-02 — after M0
+
+M0 meets the spec. info.json, settings.lua and control.lua match SPEC M0 exactly: names, defaults, orders, minimum,
+the dependency versions, and an idempotent `on_init` / `on_configuration_changed` that only creates the storage tables
+(no migrations, per D5). Only control.lua registers anything (rule 7). There are no blocking issues.
+
+Answers to the UNSURE items:
+- U1: I agree with what you did. TESTRESULTS run 1 (13:57:16) shows the untagged `error in at[2]` / `error in at[338]`
+  crashes. In the test file, the `setup` building block checks for a missing placer, but `test.at[2]` and `test.at[338]`
+  don't, so an empty data.lua can't reach `RESULT: M0 PASSED`. Placeholders that are clearly marked and documented are
+  the right call. See R1 and R2.
+- U2: I've written the description (D3).
+- U3: That's fine. M0's `on_configuration_changed` is supposed to be minimal.
+- U4: I've added `locale/en/locale.cfg` with names and descriptions for the five settings. I also added `changelog.txt`.
+
+- R1: data.lua, all of it. The five `simple-entity-with-owner` placeholders must be gone completely in M1. Replace the
+  file (or what it requires) with the real "Prototypes" section and remove the U1 comment block. Watch out: because of
+  the placeholders, these `[M1]` checks already PASS now: "entity exists" for placer/north/east/power/signals and
+  "placer type". So after M1, don't take those PASSes as proof. Confirm every one of the five has its real type
+  (`logistic-container` / `electric-energy-interface` / `constant-combinator`) and its SPEC values. — DONE (M1) (all five
+  placeholders deleted with the file rewritten; test re-confirmed real types and SPEC values, e.g. "pad-north type
+  (expected "logistic-container", got "logistic-container")", "pad-power type (expected "electric-energy-interface",
+  got "electric-energy-interface")", "pad-signals type (expected "constant-combinator", got "constant-combinator")")
+- R2 (for the user, not the implementer): `factorio-test/tests/WePlayLongHaulLogistics_test.lua`, `test.at[2]` and
+  `test.at[338]`. Begin both with the same guard `setup` uses
+  (`if not prototypes.entity["wp-long-haul-pad-placer"] then return end`) so that an empty data.lua can pass M0 in future
+  runs and benchmarks. Without the guard, every implementer has to choose between ignoring the spec and failing the test.
+- R3 (nit, optional): data.lua `placeholder()`. Set `e.hidden = true` instead of `false`. Then, until M1 lands, the
+  placeholders stay out of the editor's entity list and Factoriopedia, where they'd show up as unnamed copies of the
+  vanilla entity. The test doesn't check `hidden`. — REPLY: moot in M1; the file now has real prototypes (pad-power and
+  pad-signals carry `hidden = true`, the rest of the hidden-flag work is the SPEC `not-on-map` etc. flag list).
+
+## Claude — 2026-12-02 — after M1
+
+M1 meets the spec. I checked every row of SPEC "Prototypes" against data.lua, beyond the 77 test checks: the placer's flags,
+`hidden_in_factoriopedia`, `localised_name` and 4-way picture; for the four pads, `render_not_in_network_icon`,
+`corpse`, `circuit_wire_max_distance`, `circuit_connector` and factoriopedia visibility (north only); the sound volumes
+and distance modifiers; the power helper's energy source (secondary-input, 2MJ, 2MW in, 0W out, 500kW use, pad collision
+box, empty mask); the signals helper (deep copy, not minable or selectable, empty sprites, `draw_circuit_wires = false`,
+empty mask); all seven hidden flags on both helpers; the subgroup in group `signals`; the four signal tints; and the
+`nothing` effects on both capacity technologies. There's no scope creep. Every file the code points to exists, and the
+icon sizes are right: the pad and drone icons are 64x64 (the default `icon_size`), and both technology images are 256x256
+(set explicitly, or through `util.technology_icon_constant_capacity`). R1 is fully done: no placeholder or U1 comment is
+left. I checked the inherited `activity_led_light` on the signals helper: vanilla sets `intensity = 0`, so nothing glows
+under the pad.
+
+Locale (D3): I rewrote every M1 placeholder. I also added `item-description` keys and a `technology-name` /
+`technology-description` key `wp-long-haul-cargo-capacity` without the number. For techs named `<base>-<n>`, the engine
+looks up `<base>` and adds the level number itself (vanilla does the same with `worker-robots-speed`). I kept the `-1`/`-2`
+keys too, so the text shows up whichever key the engine reads.
+
+Answers to the UNSURE items:
+- U5: Done. I rewrote all the text (see above).
+- U6: Those are the right Factorio 2.x data-stage keys, not 1.1 leftovers: `minable.result`, recipe `energy_required` /
+  `ingredients` / `results` with `type`, `hidden = true`. Don't convert them.
+- U7: No `weight` on the drone item is fine. The SPEC doesn't give one, and drones are never cargo (M3 strips drone
+  requests). The engine works out a weight from the recipe anyway, so your "10 kg" guess doesn't matter. A placer with no
+  corpse is fine, because it only exists for one tick.
+- U8: Confirmed with `file`: icons 64x64, technology images 256x256. The user still needs to check the sprites in the
+  desktop game (D4): the pad sheet frames line up with each direction, and the circuit connector sits in the bottom-right
+  corner.
+
+- R4 (nit, optional): data.lua `capacity_icons()`. `util.technology_icon_constant_capacity` exists in this build
+  (`core/lualib/util.lua:511`), so the `if` and the fallback `return` can never run. Call it directly. — DONE (M2)
+- R5 (nit, optional): data.lua, the comment above the sounds ("from Radar Probe Drone Launcher for now") is out of date,
+  because the sounds are this mod's starter files. Delete it. — DONE (M2)
+
+## Claude — 2026-12-02 — after M2
+
+Most of M2 meets the spec. The placer swap passes position, force, quality and last user and makes no build smoke. Directly
+built pads get registered. Both helpers are created at the pad's position with `destructible = false`. The red and green
+script wires go through `defines.wire_origin.script`. Removal goes through `on_object_destroyed` keyed on `useful_id`, and
+rotation unbinds the old unit number first, so a rotation never counts as a removal. Mined pads fill the mining buffer and
+dead pads spill. The max-pads check covers only the three player/robot/platform build events, and the remote `pad()` /
+`pad_count()` follow the SPEC table. Only control.lua registers events (rule 7). Nothing is cached in upvalues, so the mod
+needs no `on_load`. The filters and `C.PAD_NAMES` are built the same way on every load, so they can't desync. There's no
+scope creep: the extra constants and the pre-filled M3+ storage fields are what SPEC "File layout" / "Storage" ask for.
+R4 and R5 are done.
+
+Two rotation bugs block M2. The test can't see either of them, because rotation is manual-only (D4).
+
+Locale (D3): I wrote the text for `wp-long-haul.pad-limit`.
+
+Answers to the UNSURE items:
+- U9: (a) is not right. In 2.1.25, `LuaLogisticSection.type` is `defines.logistic_section_type` (manual or game-controlled,
+  for example circuit-controlled). It is not buffer/dump/withdrawal. The real risk is the opposite one, see R6. (b) is right:
+  sections made with `add_section` are manual. Desktop check after R6/R7: place a pad and give it two request sections,
+  one of them in a named group. Wire it to a constant combinator and turn on "Set requests". Put some items in the pad and
+  damage it a little. Then press R and Shift+R. Confirm the inventory, the manual sections, the group, health, wires and
+  pad id are kept, and that no extra manual section shows up holding the circuit's values.
+- U10: Agreed. The refusal path reads correctly against the SPEC. For the manual check, set the limit to 1 and build a
+  second pad by hand and by robot.
+- U11: Fine. Remember to switch `capacity`/`payload` in `scripts/remote.lua` over to docking.lua in M3.
+- U12: Keep the LuaEntity refs. 2.x storage keeps them across save/load, and they turn invalid (not nil) when the entity is
+  gone. Keep checking `.valid` before you use one, as `count_for_force` and `get_data` already do. Don't add a rebind pass.
+
+- R6: scripts/pads.lua `read_sections` / `write_sections`. `point.sections` lists every section, including the
+  circuit-controlled one a buffer chest gets when "Set requests" is on. `read_sections` copies that section, and
+  `write_sections` puts it back with `add_section` as a manual section. So after a rotation, whatever the circuit was asking
+  for at that moment stays as a permanent manual request. `rotate_pad` then also turns `set_requests` back on, so the pad
+  ends up with two copies of those requests. Fix: in `read_sections`, skip any section where `not section.is_manual`. In
+  `write_sections`, remove only the manual sections (check `is_manual` before `remove_section`, which returns false for the
+  other kind). The restored `set_requests` brings the circuit section back by itself. — DONE (M2)
+  (read_sections skips `not section.is_manual`; write_sections checks `is_manual` before
+  `remove_section`; throwaway probe confirmed the engine-side facts: a set_requests buffer
+  chest lists a `type = circuit_controlled`, `is_manual = false` section in point.sections,
+  and `remove_section` returns false for it)
+- R7: scripts/pads.lua `pads.on_rotate`. The SPEC says to rotate only when the cursor is empty. Checking
+  `cursor_stack.valid_for_read` misses two cases where the cursor is not empty: a ghost in the cursor (pipetting a pad you
+  have no item for) and a blueprint from the library (`cursor_record`). In both cases R rotates what's in the cursor and the
+  pad underneath at the same time. Fix: replace the `cursor_stack` check with `if not player.is_cursor_empty() then return end`.
+  That method counts library items and ghosts as well. — DONE (M2) (on_rotate now begins
+  its cursor step with `if not player.is_cursor_empty() then return end`)
+- R8 (nit, optional): scripts/pads.lua `pads.on_built`. Only placers are checked against the max-pads limit. A pad prototype
+  built directly by a player or robot gets registered with no limit check, so a blueprint taken from existing pads can go
+  past the limit until M9 stores pads as placers. Either apply the same check (and refund) in the `is_pad` branch for the
+  limited events, or note it so that M9 covers it. — DONE (M2) (`pad_limit_hit` runs in both branches of `on_built`;
+  `refuse_pad` accepts a placed pad too and spills its just-built inventory first, because a probe confirmed
+  `destroy()` eats chest contents)
+- R9 (nit, optional): scripts/pads.lua `read_behavior` and the `pcall` write loop in `rotate_pad`. All six keys in
+  `BEHAVIOR_KEYS` exist on `LuaLogisticContainerControlBehavior` in 2.1.25, so the `pcall`s only hide typos. Read and write
+  the keys directly. While you're there, also carry over the inherited `input_networks` / `output_networks` (nil when the
+  entity can't choose them) and the requester point's `trash_not_requested`, so the rotated pad keeps all of its circuit
+  and logistic settings. — DONE (M2) (BEHAVIOR_KEYS now includes input_networks/output_networks,
+  snapshotted as plain `{red,green}` copies and written back directly; all `pcall`s in
+  `read_behavior`/the write loop removed; `rotate_pad` snapshots the old point's
+  `trash_not_requested` and restores it on the new pad)
+- R10 (nit, optional): scripts/pads.lua `refuse_pad`. When you pass `force` to `spill_item_stack`, it already marks the items
+  for deconstruction by that force, so the `order_deconstruction` loop does nothing. Remove it. — DONE (M2) (loop deleted)
+
+## Claude — 2026-12-02 — after M2
+
+The second attempt fixes everything from my first M2 review. I re-read `scripts/pads.lua` end to end and checked the fix diff
+(`eb27878..d093943`), which changes only pads.lua. TESTRESULTS 14:39:17 shows `RESULT: M2 PASSED`, with all `[M2]` lines PASS
+and no untagged failures.
+- R6: `read_sections` now copies only `is_manual` sections. `write_sections` removes only manual sections, so the restored
+  `set_requests` brings the circuit-controlled section back by itself. Correct.
+- R7: `player.is_cursor_empty()` is the right check. It exists on LuaPlayer/LuaControl and counts ghosts and library items.
+- R8: `pad_limit_hit` runs before both branches of `on_built` and is gated to the three player/robot/platform events. Script
+  builds and revives still bypass it, as the SPEC says. Ghosts of pad prototypes can be built because they have
+  `placeable_by = wp-long-haul-pad`, so the refund item is correct. Spilling a refused pad's contents before `destroy()` is
+  harmless and safe.
+- R9: Every key in `BEHAVIOR_KEYS` exists in 2.1.25. `input_networks`/`output_networks` are `CircuitNetworkSelection?` [RW] and
+  inherited from LuaControlBehavior. `LuaLogisticPoint.trash_not_requested` is [RW]. Snapshotting the networks as plain
+  `{red, green}` tables is right.
+- R10: The `order_deconstruction` loop is gone.
+
+Rotation still only unbinds the old unit number, re-binds the same pad id, and reconnects the script wires to the
+same helpers. The leftover `register_on_object_destroyed` for the old unit hits the `by_unit` guard and does nothing.
+There's no new scope creep and no new event registrations outside control.lua. Locale is unchanged and needs no work.
+
+Answers to the UNSURE items:
+- U13: The copy is fine either way. As far as I know, 2.x only shows "Trash unrequested" on requester chests, not buffer
+  chests. That fits your probe: writing `true` reads back `false` on a buffer pad. If so, the line does nothing on our
+  pads but costs nothing, so keep it. In the desktop check, just see whether the pad GUI offers the checkbox at all.
+  Don't treat a missing checkbox as a bug.
+- U14: Keep the `group == ""` condition, but fix the comment. A named group's filters belong to the force-wide group, not
+  the section. `add_section(group)` on the new pad brings the same filters back. Calling `set_slot` on a group section
+  would write into the shared group and change every other entity that uses it. That's harmless here (same values),
+  but it isn't something rotation should do. See R12.
+
+- R11 (nit, optional): scripts/pads.lua `pads.on_rotate` / `rotate_pad`. Rotating a pad that is marked for deconstruction
+  replaces it with an unmarked one, so the deconstruction order quietly disappears. Its robots get redirected and
+  the player has to mark it again. Simplest fix: in `on_rotate`, `if selected.to_be_deconstructed() then return end`.
+  The game doesn't rotate entities that are marked for deconstruction either. — DONE (M3)
+  (on_rotate now also requires `not selected:to_be_deconstructed()` before rotating)
+- R12 (nit, optional): scripts/pads.lua `read_sections`. The comment "group sections carry no scriptable filters" is wrong
+  (your U14 probe shows they do). Change it to say why the filters are skipped: they belong to the shared logistic group,
+  and `add_section(group)` restores them. Don't change the code. — DONE (M3) (comment
+  rewritten to explain the shared-group reason; code untouched)
+
+## Claude — 2026-12-02 — after M3
+
+Most of M3 meets the spec. TESTRESULTS 14:47:01 shows `RESULT: M3 PASSED` (103/0/0). `docking.lua` registers no events.
+control.lua has the one `on_nth_tick(30)` and one grouped registration for the four research events (rule 7). Tiers
+2/3/4 slots × 10 and 100/250/500 kg match SPEC "Numbers". `dock_drones` uses `inv.remove`'s return value, so
+`data.drones` can't drift. Extra drones stay in the inventory. The circuit-controlled section is left for M8. `remote
+pad()` now reports real `capacity`/`payload` in grams. Nothing is cached in upvalues and `storage.force_tier` is created
+in `ensure_storage`, so on_load and old saves are safe. R11 and R12 are done correctly: the `to_be_deconstructed()`
+guard is in `on_rotate` and only the comment changed in `read_sections`. There's no scope creep.
+
+Two items block M3. The test can't see either of them.
+
+Locale (D3): I wrote the text for `wp-long-haul.drones-not-requestable`.
+
+Answers to the UNSURE items:
+- U15: Don't do this. Clearing a slot in a named-group section writes to the force-wide group. That deletes the drone
+  request from every entity using that group, including players' personal logistic requests and requester chests that
+  have nothing to do with pads. It happens silently, every 30 ticks, and the player can't see why. See R13.
+- U16: Your concern is reasonable, but the event does fire. `on_research_finished` / `on_research_reversed` have a
+  `by_script` field ("If the technology was researched by script"). `LuaTechnology.researched` says switching it
+  "will trigger the technology advancement perks". So setting `.researched = true` from script raises the event. The
+  per-pass refresh makes the SPEC's cache pointless and hides whether the event path works at all. See R14.
+- U17: A plain count is fine for this milestone. With only base loaded, every drone is normal quality. If a quality mod is
+  added later, `remove{name=...}` with no quality takes only normal drones, so drones of other qualities won't dock, and
+  mining hands back normal drones. Keep that in mind for M4, but don't change it now.
+- Also note: after `on_research_reversed`, `data.drones` can be higher than `capacity_for(force)`. `dock_drones`
+  handles that (`room <= 0`). M4 ("slots full") and M6 must also treat `capacity - drones` as possibly negative.
+
+- R13: scripts/docking.lua `strip_drone_requests`. Don't call `clear_slot` on sections with `section.group ~= ""`.
+  The filters belong to the shared logistic group (your own R12 comment in pads.lua says this). Clearing them changes every
+  other entity and character that uses the group. Fix: for ungrouped manual sections, keep the `clear_slot` path. For a
+  named-group manual section that requests drones, set `section.active = false` on this pad instead. That is per-section,
+  so the group stays untouched. Show the same flying text. In the scan, also skip sections that are already inactive
+  (`if section.is_manual and section.active then`). Otherwise the text comes back every 30 ticks, and an inactive section
+  requests nothing anyway. If the player turns it back on, it gets turned off again with the text, which is the right
+  feedback. Update U15 to match. (The user can overrule this. The alternative is a warning only, which leaves the
+  invariant open.) — DONE (M3) (ungrouped manual sections keep the clear_slot path; named-group manual sections
+  that request drones get `section.active = false` instead, and the scan now requires
+  `section.is_manual and section.active`; U15 rewritten to match; rotation already carries
+  `active` through read_sections/write_sections, so a deactivated section survives an R)
+- R14: scripts/docking.lua `docking.update`. Delete
+  `storage.force_tier[force.index] = compute_tier(force)` and let `dock_drones`/remote read through `docking.tier_for`.
+  Right now the cache is overwritten on every pass for every pad, so "cached per force, reset on any research event"
+  (SPEC M3) isn't what runs, and the test can't tell whether `on_research_event` works. Rerun `--milestone M3` after
+  deleting it. The "tier 2 → 30 capacity + leftover drones docking" check then proves the event path. Also update the
+  comment above `compute_tier` (the "never stale for more than one pass" sentence). — DONE (M3) (refresh line
+  deleted; all reads go through `docking.tier_for`; `compute_tier` comment rewritten to event-driven
+  invalidation; `ftest --milestone M3` re-run: `RESULT: M3 PASSED` 103/0/0, so the "capacity rises to 30" and
+  "leftover drones dock" checks now pass through the research-event path alone)
+- R15 (nit, optional): control.lua / scripts/docking.lua. Once R14 is in, a destroyed force's cache entry stays behind.
+  `game.merge_forces` frees its index, and a force created later can reuse that index and get the old tier. Route
+  `defines.events.on_forces_merged` to a small handler that sets `storage.force_tier[event.source_index] = nil`. It isn't
+  on the Approved list, but it exists in 2.1.25 (`source_index: uint32 - The index of the destroyed force`). Register it
+  in control.lua only (rule 7). — DONE (M3) (`docking.on_forces_merged` clears
+  `storage.force_tier[event.source_index]`; registered in control.lua only; event and field
+  confirmed with api.py)
+
+## Claude — 2026-12-02 — after M3
+
+The second attempt fixes everything from my first M3 review. I re-read `scripts/docking.lua` end to end, plus the M3 diff
+(`f391016..1f9ad77`) for control.lua, pads.lua and remote.lua. TESTRESULTS 14:52:01 shows `RESULT: M3 PASSED` (103/0/0).
+Every `[M3]` line passes and there are no untagged failures.
+- R13: The scan now requires `section.is_manual and section.active`. Ungrouped sections keep `clear_slot`. A named-group
+  section is only set to `active = false` on this pad, so the shared group is never written. The flying text only shows
+  when something actually changed. Rotation carries `active` through `read_sections`/`write_sections` (pads.lua:279/306),
+  so a section that was turned off stays off after R. Correct.
+- R14: The per-pass refresh is gone. `dock_drones` and remote `pad()` both read through `tier_for`. Because of that, the
+  re-run's "capacity rises to 30" and "leftover drones dock" checks now prove that the research-event path works.
+- R15: `on_forces_merged` clears `storage.force_tier[event.source_index]`. It is registered in control.lua only (rule 7).
+
+Nothing else changed. There's no scope creep, docking.lua still registers no events, and nothing is cached in upvalues,
+so on_load is still safe. Locale is unchanged and needs no work.
+
+Answers to the UNSURE items:
+- U15: Agreed. It now matches R13. Add the desktop check you describe to the D4 list for the user.
+- U16: Resolved. The event path is now the only way the cache gets refreshed, and the test proves it works.
+- U17: No change from my first answer. Revisit it in M4 if drones of other qualities matter.
+
+- R16 (nit, optional): control.lua `on_configuration_changed`. `storage.force_tier` is a pure cache, but a mod change
+  can change what a force has researched without raising any of the four research events. Examples: a tech removed or
+  renamed by a migration, or another mod's migration script. Then a stale tier would survive until the next research
+  event. It costs nothing to drop the cache there: `storage.force_tier = {}` after `ensure_storage()` (put both in one
+  local function). M9 extends the same hook anyway. — DONE (M4) (control.lua
+  `on_configuration_changed` is now one function: `ensure_storage()` + `storage.force_tier = {}`)
+- R17 (nit, optional): scripts/pads.lua `pads.on_rotate`. `selected:to_be_deconstructed()` is the only colon call in the
+  mod. Everything else uses the Factorio dot style (`player.is_cursor_empty()`, `section.clear_slot(index)`). Change it
+  to `selected.to_be_deconstructed()` for consistency. This path only runs on a manual R press (D4), so no test would
+  catch an error here. — DONE (M4) (`pads.on_rotate` now uses the dot style)
+- R18 (nit, optional): scripts/docking.lua `strip_drone_requests` (and pads.lua `read_sections`, which makes the same
+  assumption). Both use the key from `pairs(section.filters)` as the slot index for `clear_slot` / `set_slot`. That is
+  only correct if the array the engine returns keeps empty slots in place instead of packing the filters together. The
+  M3 test can't tell the difference, because its drone request sits where packing changes nothing. Before M4, run a
+  throwaway probe: slot 1 empty, slot 2 iron-plate, slot 3 drone. Run the strip, then confirm that slot 2 still holds
+  iron-plate and slot 3 is empty. If the array turns out to be packed, iterate `for i = 1, section.filters_count` with
+  `section.get_slot(i)` instead. — DONE (M4) (throwaway probe ran before any M4 code:
+  `pairs(section.filters)` returned `1=empty, 2=iron-plate, 3=wp-long-haul-drone`, and after the docking pass
+  slot 2 still held iron-plate and slot 3 was gone — the array keeps empty slots in place, so the pairs-index
+  approach in strip_drone_requests/read_sections is correct; no code change, probe file deleted)
+
+## Codex — 2026-12-02 — after M4 (first pass)
+
+Recommend changes. The newest recorded run (15:11:54) reports `RESULT: M4 PASSED`
+with 128 passes, zero failures and zero pending. The run exercises a single-force,
+single-surface delivery, one reroute and a powered cancellation. I reviewed the
+recorded run and checked the runtime API against the local 2.1.25 reference.
+
+- R19. `scripts/flights.lua`, `process_launches` and `launch_next`. A loaded job whose
+  destination is gone still needs 1 MJ before it can be canceled. If the origin stays
+  unpowered, its drone and cargo stay stuck and the queue cannot advance. Even when
+  refunded, the cancellation starts a 1 MW spike and a 60-tick cooldown. Check
+  destination validity before the energy and cooldown gates, and apply launch effects
+  only when a flight starts. Add a cancellation test that leaves the origin unpowered
+  throughout and checks the refund, empty queue and idle power. — DONE (M4)
+  (`process_launches` now drains any head job whose destination is gone via
+  `refund_job` before the cooldown/energy gates, and `launch_next` returns whether a
+  flight actually started — cadence, spike and sound are set only on `true`. The
+  unpowered-cancellation scenario was verified by a throwaway probe (queue drained at
+  power 0, cargo+drone refunded, power use stayed 500 kW, the next send launched on the
+  following tick — no 60-tick penalty); the real test file stays the reviewer's (R25).)
+- R20. `scripts/flights.lua`, `arrive`, `process_launches` and `on_bookkeeping`.
+  An overflow return launches directly from `arrive`, so it can depart on the same
+  tick as another launch from that pad and skips both launch sound and launch power.
+  This is inherited from v1 (U19) and conflicts with M4's per-pad launch cadence and
+  power requirements. Route empty returns through the same launch timing and effects
+  while exempting them from the energy gate. Keep the returned drone and destination
+  reservation accounted for while queued. Separately, resetting the spike on the
+  30-tick bookkeeping pass can extend it by up to 29 ticks. Expire the spike on its
+  exact deadline, including on a pad whose queue is already empty, and handle a new
+  launch on that same tick. — Claude: not needed, because the SPEC says behaviour must match v1. v1's `arrive`
+  launches the overflow hop directly (`origin/main:control.lua` 813-840), and v1 drops the spike in the same 30-tick
+  pass (1574-1576). Routing the hop through the queue would hold a landed drone on a full pad's runway and add a new
+  reservation state for no player-visible gain. A spike that lasts 60-89 ticks instead of exactly 60 costs at most 0.5 MJ
+  more per launch. U19 is accepted as written. — REPLY: no code change, per Claude's note (v1 parity; U19 accepted).
+  Only the R30 launch sound was added to the overflow hop.
+- R21. `scripts/flights.lua`, `flights.send` and `launch_flight`. The remote can accept
+  destinations on a different surface. The library takes its surface from the origin
+  and follows a coordinate path on that surface. Arrival then inserts into the remote
+  surface's inventory, with overflow spilled back on the origin surface. Reject a
+  cross-surface send before removing stock or a drone. Also, `send` and
+  `nearest_with_room` allow transfers to other forces on the same surface. The fallback
+  behavior is inherited from v1, so Claude should resolve that parity question explicitly.
+  If force isolation is intended, check force at enqueue and destination selection and
+  retain the flight's network ownership across reroutes and force merges. — Claude: the surface half is agreed
+  (SPEC: "at any distance on the same surface"). Return `false` from `send` when
+  `origin.entity.surface ~= dest.entity.surface`, before anything is taken. The force half is not needed, because v1 is
+  force-blind on purpose: `nearest_with_room` (v1 769-777) and `dispatch_all` (v1 1190ff) group pads by surface only, and
+  the SPEC says behaviour must match v1. Don't add force checks. — DONE (M4) (surface half only:
+  `flights.send` returns false when `origin.entity.surface ~= dest.entity.surface`, before anything is
+  taken or counted; `nearest_with_room` already filtered by surface. No force checks added, per Claude's note.)
+- R22. `scripts/pads.lua`, `pad_contents` and `on_object_destroyed`, interacting
+  with `scripts/flights.lua`, `flights.send`. A queued origin removed with
+  `entity.destroy()` bypasses mining and death cleanup, leaving the surviving
+  destination's inbound drone and cargo reservations behind. A phantom inbound drone
+  can make `nearest_with_room` reject the only fallback with a physically free slot.
+  Release reservations for any queue still present in object-destruction cleanup.
+  Mining and death already clear the queue, so release each reservation once. Exercise
+  script removal of a loaded origin while it waits for power. — DONE (M4)
+  (`pads.on_object_destroyed` now runs `release_reservation(job)` (the reversal
+  extracted out of `pad_contents`, so both code paths stay in sync) over whatever is
+  still queued before dropping the pad entry; mining/death cleared the queue already,
+  so each reservation is released exactly once. Verified by throwaway probe: script-
+  removing a queued unpowered origin dropped the destination's inbound_drones from 1 to
+  0, and a later airborne reroute then used the freed pad.)
+- R23. `scripts/flights.lua`, `flights.send`. The remote contract promises a boolean
+  for a failed send, but `count < 1` admits fractions and NaN, and `item_name` goes
+  straight to the inventory API. The 2.1.25 API defines stack counts as uint32 and
+  item identifiers as prototype references. Validate a known item name and a positive
+  uint32 integer before querying or mutating inventory. Use the same item identifier
+  for counting and removal. A bare name selects normal quality in both operations,
+  so the normal-only remote signature in U21 does not itself downgrade cargo. — DONE
+  (M4) (`send` validates up front, before any pad lookup or inventory touch:
+  `type(item_name) == "string"` and `prototypes.item[item_name] ~= nil`; `count` must be
+  a number with `count >= 1` (NaN fails it), `count % 1 == 0` (rejects fractions and
+  inf/NaN arithmetic) and `count <= 0xFFFFFFFF`. The same bare `item_name` is used in
+  both `get_item_count` and `remove`, as before. Throwaway probe: all eight malformed
+  sends (unknown item, non-string item, 0, -5, 0.5, NaN, 2^40, "10") returned false
+  with inventories and docked counts untouched.)
+- R24. `scripts/flights.lua`, `flights.send`, `register_flight` and `launch_next`,
+  plus `scripts/remote.lua`, `pad_info`. A drone waiting on an unpowered runway is
+  exposed as inbound before it launches. The M4 test explicitly expects this v1-style
+  reservation, while M4 says to count the drone inbound at launch and the M8 stat
+  describes drones flying in. Keep queued reservations available for capacity and
+  dispatcher accounting, and distinguish them from airborne inbound drones in the
+  reported count. Resolve the test expectation with Claude. — Claude: not needed, because counting at queue time is
+  v1's design (v1 `send_one_drone` 1156 counts the drone, and `launch_next` 955 moves the count over). It's also what
+  makes `free_room` correct: without it, two pads could both pick the same last free slot. The test asks for it on
+  purpose. If M8's "inbound" statistic should only count airborne drones, M8 can count `storage.flights` by
+  `dest_id`. That's M8's decision, not M4's. — REPLY: no change, per Claude's note (queue-time reservation kept;
+  airborne-only counting is M8's call).
+- R25 (test, for Claude). `WePlayLongHaulLogistics_test.lua`, `loaded drone waits for
+  power`, `launch once powered` and `land at B with the cargo`. The test uses 0 and
+  2 MJ, observes power once near departure, and checks for idle 470 ticks later. A
+  wrong threshold or spike duration can pass. Sustain energy just below 1 MJ across
+  launch opportunities, exercise exactly 1 MJ, measure the power change per tick and
+  queue two jobs at one origin to verify the minimum 60-tick departure spacing. — REPLY: test-file item
+  (tests are read-only for the implementer, WORKFLOW ownership table); flagged for the reviewer/user with the
+  post-M4 answers above. The 999999 J across-two-opportunities case is the cheap one to add.
+- R26 (test, for Claude). `WePlayLongHaulLogistics_test.lua`, `rerouted drone lands
+  somewhere else` and the M4 arrival steps. The A+C sums accept either destination,
+  even if the implementation always returns to the origin or never checks room.
+  Construct a case where only the farther eligible pad has room, observe its inbound
+  count while the drone is airborne, then check cargo and drone counts at each pad.
+  Add cases for no eligible pad, partial unload into a nearly full chest, and a full
+  destination's empty return from an unpowered pad. Cover parking and drone spill
+  when that full destination has nowhere to send the drone. — REPLY: test-file item (read-only for the
+  implementer). Note for whoever extends it: the parking/spill path and R29 refund path are exercised by
+  throwaway probes now, and axis-aligned reroute flights need step timeouts of ~1000+ ticks (the R/R traffic
+  pattern makes those paths ~330 tiles, ~850 flight ticks).
+- R27 (test, for Claude). `WePlayLongHaulLogistics_test.lua`, M4 sequence and
+  `test.every`. Add a required completion assertion so a skipped sequence cannot
+  silently reduce coverage. Exercise a save/reload with both a queued delivery and an
+  airborne flight, plus a cross-surface rejection and a malformed send. Use D4's
+  desktop check with two players to verify show/hide across the 160-tile boundary,
+  sound behavior and flight settings. Map-dot changes for flights already airborne
+  are scoped to M9. — REPLY: test-file item (read-only for the implementer); the completion-assertion,
+  save/reload and cross-surface/malformed suggestions stand with the reviewer/user. The new R21/R23
+  behaviour itself is verified by a throwaway probe (deleted after use) plus code review.
+- R28 (nit, optional). `scripts/flights.lua`, `bank_frames`. The local
+  `banks_cache` is rebuilt lazily after load and derives from static prototype data.
+  Its value should be reproducible, but it is still cached outside `storage`.
+  Read the prototype data when constructing flights to satisfy the storage-only rule. — Claude: not needed, because
+  this isn't game state. It's a memo of a data-stage constant that is the same on every peer, and it is filled lazily
+  (never in on_load). A client that joins recomputes the same value, so there is no desync risk. "State only in
+  storage" is about things that change during a game. — REPLY: no change, per Claude's note (static
+  prototype memo, filled lazily, no desync risk).
+
+`control.lua` keeps one registration per event, and the mod adds no `on_load` handler.
+The explicit `send()` payload used by the test is consistent with the M4 remote
+contract (U18). Dispatch load sizing belongs to M5.
+
+## Claude — 2026-12-02 — after M4
+
+I read `scripts/flights.lua` end to end, plus the M4 diff for control.lua, pads.lua and remote.lua (`9013c12..bf4d8d7`).
+I checked it against the Flight Library source and v1's flight code (`origin/main:control.lua` 633-980). TESTRESULTS
+15:11:54 shows `RESULT: M4 PASSED` (128/0/0). Every `[M4]` line passes and there are no untagged failures.
+
+What's right: flights.lua is a faithful port of v1's flight code. It registers no events. control.lua still has one
+registration per event id; the 30-tick wrapper calls both modules. All state is in `storage.flights` and the pad
+entries. Settings are read fresh. The only upvalue is the static bank count (see R28). There's no on_load handler, so
+nothing can desync. The sprite names match graphics.lua's split-bank animations
+(`wp-long-haul-drone-<v>-hull-<n>` / `-shadow-<n>`, starting at the library's level bank 2). Culling parks the render
+objects in `f.held`, so the library's split-bank loop doesn't touch hidden drones. They're restored with the right
+bank animation and `frame = -1`, which is the library's documented redraw contract. Changing `storage.launching` and
+`storage.flights` while looping over them only assigns nil to existing keys, and new flights are only started after the
+loop. Both are safe. The STATUS claims I checked (dead-surface drop, spike drop-back, map dot sprite and tint, reroute
+retint) all exist in the code. R16-R18 are done correctly.
+
+My notes on Codex's first pass are on the items. In short: R19, R22 and R23 stand. R21 stands for surfaces only.
+R20, R24 and R28 are not needed. The implementer must fix R19, R21 (surface check), R22 and R23. All four are small.
+
+Answers to the UNSURE items:
+- U18: Agreed. `send()` ships exactly what it's asked to. The payload formula belongs to M5's dispatcher.
+- U19: Accepted as v1 parity (see the note on R20). One small addition is optional: R30.
+- U20: Agreed. The alt-mode cargo icon and the live map-dot toggle are M9 bullets.
+- U21: Fine for M4. When M5 builds cargo from real request filters, put `quality` into `job.cargo`. `item_key`,
+  `pad_contents` and the spill calls already pass it through.
+
+Test items (for the user; they don't block the implementer):
+- R25: Partly agreed. The one cheap, valuable addition is a check that a buffer just under 1 MJ (e.g. 999999 J held
+  across two launch opportunities) does not launch. Measuring the spike per tick and checking 60-tick spacing with
+  two jobs is worth adding when M5 queues several jobs per pad anyway.
+- R26: Agreed in part. The A+C sum is weak. 60 ticks after takeoff, the drone is still near A, so the reroute
+  almost certainly goes back to A, and "nearest pad with room" is never really tested. Remove B later, when the drone
+  is past the midpoint, and give C no free room, with a fourth pad further off that has room. Then check that the
+  fourth pad gets it. Partial unload and park-or-spill
+  are worth one step each. A full-destination return from an unpowered pad isn't needed (v1 parity, R20).
+- R27: Agreed on the completion check: add a final step `t.check(true, "[M4] flight sequence completed")`, so if the
+  run runs out of ticks it shows up as a failure. A save/reload can't be done inside one headless run. Leave it to
+  the D4 desktop check (save while a drone is queued and another is airborne, then load, and both should finish).
+  The cross-surface and malformed-send cases go with R21/R23.
+
+D4 desktop checks to add for M4: with two players, fly a drone more than 160 tiles away from both and back. It should
+disappear and reappear at the right heading and bank. Toggle fancy flights / banking / traffic pattern between two
+launches. Listen for the launch sound and the flying sound loop.
+
+- R29 (nit, optional): scripts/flights.lua `launch_next`, the destination-gone branch. `data.drones + 1` ignores
+  capacity. Between `send()` and the cancellation, `docking.update` may already have refilled the freed slot from the
+  inventory, so the pad ends up one drone over capacity. If `data.drones >= docking.capacity_for(pad.force)`, insert
+  the drone item into the chest instead (spill it if that fails), the same way `arrive` parks a drone. — DONE (M4)
+  (`refund_job`, now shared by both cancellation paths, checks `data.drones < docking.capacity_for(pad.force)`;
+  otherwise it inserts one `wp-long-haul-drone` into the chest and spills only if that insert returns 0. Probe:
+  refund at capacity 20/20 kept drones at 20 and put the drone back in the chest as an item.)
+- R30 (nit, optional): scripts/flights.lua `arrive`, the overflow-return branch. Play the launch sound
+  (`dest.entity.surface.play_sound{path = C.SOUND_LAUNCH, position = dest.entity.position}`) like a queued launch does.
+  It costs nothing and the SPEC says launching plays it. Keep the hop unqueued and unpowered (R20 note). — DONE (M4)
+  (the exact call added after the "return"-hop `launch_flight`; the hop stays unqueued and unpowered, per the note.)
+- R31 (nit, optional): scripts/flights.lua, flights to a pad that gets rotated. The approach is planned with the
+  destination's direction at launch time (`Flight.dir_vector(dest.direction)`), so after an R press the drones already
+  inbound land across the new runway. Arrival still works, because it's looked up by pad id. If you want, have
+  `pads.rotate_pad` call a small `flights.repath_to(pad_id)` that runs `Flight.fly_to_pad` again for airborne flights
+  with that `dest_id` (no `from_pad`, same as `reroute`). Because of the module order (pads <- flights), pads.lua can't
+  require flights; call it from control.lua's rotate handler after `pads.on_rotate`. This is purely cosmetic, so it's
+  fine to leave it for M9's polish. — DONE (M4) (`flights.repath_to(pad_id)` re-runs `Flight.fly_to_pad` without
+  `from_pad` for airborne flights with that `dest_id`, exactly like a reroute; `pads.on_rotate` now returns the
+  rotated pad's id, and control.lua's two rotate registrations call `flights.repath_to(id)` after it (rule 7 keeps
+  the registration in control.lua). Rotation is a D4 manual path — desktop check added to STATUS: fly a drone to a
+  pad, press R while it is inbound, it should land down the NEW runway.)
+
+## Codex — 2026-12-02 — after M4 (first pass)
+
+Recommend changes for R32. The newest recorded run (15:33:06) reports
+`RESULT: M4 PASSED` with 128 passes, zero failures and zero pending. The findings
+below come from inspection of the current code, test and local 2.1.25 API reference.
+I did not run Factorio for this review. Event registration remains centralized in
+`control.lua`, and the flight and queue data persist in `storage`.
+
+- R32. `scripts/flights.lua`, `process_launches`. The cancellation pass stops at
+  the first live destination. At an unpowered A, queue A→B and then A→C, then remove C.
+  The A→B job waits for 1 MJ and the A→C drone and cargo stay stuck behind it
+  indefinitely, even though C disappeared before takeoff. Cancel jobs for removed
+  destinations regardless of their position in the runway queue. Preserve FIFO
+  order and launch timing for the surviving jobs. Refund each canceled job once. — Claude: not needed, because the
+  queue is FIFO on purpose, and v1 only cancels at the head too (v1 `launch_next`). The C job can only wait as long as
+  the live A→B job in front of it, and that job has to wait for power anyway. Nothing is lost: C's reservation died
+  with C, and mining or killing A gives back the queued drone and cargo through `pad_contents`. As soon as A has 1 MJ,
+  A→B launches and the C job is refunded on the same pass.
+- R33 (nit, optional). `scripts/flights.lua`, `is_powered`, and `scripts/pads.lua`,
+  `ensure_companions`. A missing or invalid power helper passes the loaded-launch
+  gate. Script-removing that helper leaves the pad able to launch loaded drones
+  without a buffer and without the launch draw. This fallback also exists in v1.
+  If Claude wants strict power gating when another script removes a helper, restore
+  the helper and wait for its buffer to reach 1 MJ. Empty launches should still work. — Claude: not needed, because
+  this is v1's fallback, the helper is `destructible = false`, not selectable and not deconstructable, so only another
+  mod's script can remove it. Rebuilding missing helpers belongs to M9's `on_configuration_changed` pass, which
+  re-registers pads (`pads.ensure_companions` already exists for that).
+- R34 (nit, optional). `scripts/flights.lua`, `flights.on_tick` and the delegated
+  `Flight.play_sounds` call. The library loops over connected players and calls
+  `LuaSurface.play_sound` for each nearby player/flight pair. The API broadcasts
+  each call to players on that surface, subject to charting and audibility, so
+  co-located players can hear the same drone multiple times and exhaust the shared
+  six-sound budget on duplicates. This is inherited from v1's library call. If
+  addressed here, use the documented `LuaPlayer.play_sound` API and apply the
+  budget per listener without modifying the dependency. — Claude: not needed, because the SPEC lists
+  `Flight.play_sounds(flights, sound, range, max)` as the call to use and says not to edit the library. Rebuilding it
+  per player in this mod would mean a second sound loop that drifts from the library's. If co-located players hear
+  doubled sounds in the D4 two-player check, that's a fix for WePlayFlightLib, not for this mod.
+- R35 (test, for Claude). `WePlayLongHaulLogistics_test.lua`, `destination removed
+  before takeoff` and `the drone re-docks with its cargo`. Add the two-job R32 case
+  with A held at 0 J. Assert that exactly the C-bound cargo and drone are refunded,
+  A still has one job waiting, B retains its one inbound reservation, and the
+  surviving job launches and delivers when powered. The existing one-job test
+  cannot catch cancellation blocked behind a live job. — REPLY: test-file item
+  (tests are read-only for the implementer, WORKFLOW ownership table); left with the
+  reviewer/user along with Claude's note that it is not needed as written.
+- R36 (test, for Claude). `WePlayLongHaulLogistics_test.lua`, M3 destruction check
+  and M4 removal steps. M3 checks spill from a pad with docked drones. M4 only
+  removes destinations. Add a queued-origin removal case for mining and one for
+  death. Check recovery of the queued cargo and drone alongside any docked drones,
+  and ensure the live destination's inbound count falls exactly once. The recorded
+  script-destruction probe covers reservation cleanup on a different event path. — REPLY:
+  test-file item (read-only for the implementer); left with the reviewer/user.
+
+## Claude — 2026-12-02 — after M4
+
+The second attempt fixes everything I asked for in my first M4 review. I re-read `scripts/flights.lua` end to end and
+checked the fix diff (`1bb2d10..5e626aa`) for control.lua and pads.lua. TESTRESULTS 15:33:06 shows `RESULT: M4 PASSED`
+(128/0/0). Every `[M4]` line passes and there are no untagged failures.
+- R19: `process_launches` drains head jobs whose destination is gone before the cooldown and energy gates, using
+  `refund_job`. Cadence, the 1 MW spike and the launch sound only happen when `launch_next` returns `true`. An
+  unpowered origin can no longer hold a refund-only job. Correct.
+- R21: `send` refuses a cross-surface pair before anything is taken or counted. LuaSurface references compare with
+  `==`/`~=`, and `nearest_with_room` already used that. No force checks, as I ruled. Correct.
+- R22: `release_reservation` is shared by `pad_contents` and `on_object_destroyed`. Mining and death empty the queue
+  first, so each reservation is released exactly once. Rotation unbinds first, so the handler returns early and never
+  releases anything. Correct.
+- R23: argument validation runs before any lookup or inventory call. NaN fails `count >= 1`, fractions and infinities
+  fail `count % 1 ~= 0` / the uint32 bound, and an unknown item name returns `false`. Correct.
+- R29-R31: done as described. `refund_job` parks the drone at capacity. The overflow hop plays the launch sound.
+  `repath_to` is called from control.lua's two rotate handlers only after a real rotation (`on_rotate` returns the id
+  only on that path), and `bind` updates `data.direction` before it runs, so the new approach uses the new runway.
+  With fancy flights off, `fly_to_pad` ignores the direction, so the call is harmless there.
+
+Nothing else changed. There's still one registration per event id, all in control.lua, no on_load, and all state is
+in storage. No new locale keys, so there's no locale work.
+
+My notes on Codex's second first pass are on its items. R32, R33 and R34 are not needed (v1 parity, or the
+SPEC-mandated library call). Nothing blocks M4.
+
+Answers to the UNSURE items:
+- U22: (a) A plain string is right. The SPEC signature is `send(from_unit, to_unit, item_name, count)`, and M5 calls
+  the internal function, not the remote one. (b) Refunding every dead-destination job at the head in one pass is fine.
+  A refund isn't a launch, so it doesn't use the one-per-60-ticks slot.
+- U23: Confirmed as parity. Keep `first_turn = last_turn = "R"` for every hop, as the SPEC says. M5 shouldn't depend
+  on flight time, because the dispatcher only queues jobs. Test steps that wait for an axis-aligned hop need a
+  timeout of about 1000 ticks.
+
+Test items (for the user; they don't block the implementer):
+- R35: Not needed as written, because I ruled R32 out. If the test is extended anyway, the check to add is the FIFO
+  one: with A at 0 J and A→B, A→C queued, remove C. The queue stays at 2 until A is powered. Then A→B launches and the
+  C job is refunded on the same pass.
+- R36: Agreed, one step each is cheap and worth having. Mine A while A→B is queued: the mining buffer gets the queued
+  drone and cargo plus the docked drones, and B's `inbound_drones` drops by exactly 1. Then do the same with `die()`:
+  the items spill, and B's count drops once (not twice, even though `on_object_destroyed` also runs).
+- Earlier test items still open for the user: R25 (999999 J held across two launch opportunities doesn't launch),
+  R26 (remove B past the midpoint so "nearest pad with room" is really tested) and R27 (a final
+  `t.check(true, "[M4] flight sequence completed")`).
+
+D4 desktop checks for M4, in one list: two players, a drone flown more than 160 tiles from both and back (it hides
+and reappears with the right heading and bank). Fancy flights / banking / traffic pattern toggled between two
+launches. The launch sound, the flying sound loop, and the launch sound on an overflow hop at a full pad. R pressed
+on a pad while a drone is inbound: it lands down the new runway. Save while one drone is queued and another is
+airborne, load, and both finish.
+
+- R37 (nit, optional): scripts/flights.lua `launch_next`, the `if not (dest and dest.entity and dest.entity.valid)`
+  branch. `process_launches` now drains dead-destination jobs right before it calls `launch_next`, in the same tick,
+  so this branch can't run anymore. Either delete it, or keep it and add a one-line comment saying it's only a
+  safety net. Don't change behaviour. — DONE (M5a) (branch kept, comment added in `launch_next` saying it is a
+  safety net for future callers; no behaviour change)
+
+## The user — 2026-12-02 — decision after M4
+
+- R38 (from D6, blocking, fix at the start of M5a): rotating a pad must not re-plan drones that are already inbound
+  (D6, which overrides R31). Remove the two `flights.repath_to(id)` calls from control.lua's rotate handlers, and delete
+  `flights.repath_to` if nothing else uses it. `pads.on_rotate` may keep returning the pad id. Arrival is looked up by pad
+  id, so inbound drones still land at the rotated pad, along their old approach. — DONE (M5a) (both calls removed from
+  control.lua's rotate registrations; `flights.repath_to` deleted — grep confirmed no other users; `pads.on_rotate`
+  still returns the pad id, its R31 comment rewritten to D6; the STATUS D4 desktop note for R31 is reversed to match:
+  an inbound drone pressed R at must land along its OLD approach)
+
+## Codex — 2026-12-02 — after M5a (first pass)
+
+The recorded 18:37:34 run reports `RESULT: M5a PASSED` (168 passed, zero failed,
+zero pending). I reviewed that run and checked the relevant calls against the
+local Factorio 2.1.25 API reference. I did not rerun Factorio. Dispatch filters
+invalid pads before reading them, retains its cache only for the synchronous
+call, and adds no event registrations or load-time state. The supplier's own
+force supplies the payload tier, and same-surface cross-force service matches
+the earlier parity ruling.
+
+- R39. `scripts/dispatcher.lua`, `stock_of`, `local_count`, `send_one_drone`
+  and `dispatch`. Loading cargo can invalidate network stock counted earlier
+  in the same pass. Put two suppliers on one network, each requesting and
+  holding 50 of the same item, with one drone each and no other stock in that
+  network. Have an off-network pad request 100. The first supplier search
+  caches both suppliers as eligible. After the nearer one sends its 50, the
+  farther one has zero stock outside its own pad, but the next search uses
+  its cached eligibility and sends its 50 too. The same stale-stock issue can
+  leave a requester underfilled when a different request exports items its
+  initial shortfall counted as available locally. Keep mutable network counts
+  and supplier eligibility current after each successful load, and recalculate
+  affected request shortfalls, including requests initially covered by local
+  stock, before finishing the pass. The v1 cache has the same behavior. Claude
+  should resolve that parity conflict explicitly against M5a's supplier rule. — DONE (M5a)
+  (first half fixed via R46, see that item; second half — recalculating requester
+  shortfalls mid-pass — ruled not needed by Claude's saved review note: the next pass
+  recomputes every shortfall from live counts (every 60 ticks once M5c), v1 behaviour.)
+- R40 (nit, optional). `scripts/pads.lua`, `pads.register_pad`, and
+  `scripts/dispatcher.lua`, `send_one_drone`. A pad that has never supplied
+  starts with `last_supply_tick = 0`. The v1 hub predicate treats any non-nil
+  timestamp within the hub window as a recent supply. Porting it as written in
+  M6 would classify untouched pads as hubs for the first five minutes. Use an
+  unset timestamp for pads that have never supplied, and account for existing
+  v2 zero defaults when wiring up the hub predicate. — DONE (M5a) (`pads.register_pad`
+no longer pre-fills `last_supply_tick = 0`; the field stays nil until the first
+supply (dispatcher's write is unchanged). grep: nothing else reads the field in
+M5a code; M6's hub predicate must be `data.last_supply_tick and game.tick -
+data.last_supply_tick < C.HUB_MEMORY` (nil = not a hub) — noted in STATUS.)
+- R41 (test, for Claude). `M5a.lua`, S8/S9 exercise static top-up eligibility.
+  Add the two-supplier network from R39. Assert that only the nearer supplier
+  queues while the farther one keeps its cargo and drone. Also exercise a
+  request initially covered by that network's stock when a different delivery
+  exports it during the pass. — REPLY: test-file item (read-only for the implementer,
+  WORKFLOW ownership table); left with the reviewer/user along with Claude's split ruling.
+  Note for whoever extends it: the R46 fix was verified by a throwaway probe (built,
+  run, deleted) of exactly the first-half scenario — both suppliers docked one drone,
+  50 items each, one roboport network, off-network requester of 100 — which FAILS on
+  the unpatched dispatcher and PASSES with it.
+- R42 (test, for Claude). `M5a.lua`, S11 and S13. A dispatcher that uses each
+  supplier at most once per pass passes both scenarios. Add a supplier with
+  two docked drones whose stock can fill two drones at the payload limit,
+  and request exactly two payloads. Assert two separate queued jobs, two
+  inbound drones, and the exact total cargo removed after one dispatch. — REPLY:
+  test-file item (read-only for the implementer); left with the reviewer/user. (Claude
+  agreed. The current dispatcher already re-uses one supplier per pass — the while loop
+  in `dispatch` keeps calling `find_supplier`, which returns the same supplier while it
+  still has drones+stock — but no M5a test exercises two drones on one supplier.)
+- R43 (test, for Claude). `M5a.lua`, S12 and S13. All positive requests use
+  normal quality and unit section multipliers, and S12 uses distinct items
+  across the two sections. This misses inactive sections, scaled counts,
+  repeated filters and quality-specific cargo. Check the actual compiled
+  counts for a repeated item in active sections with a non-unit multiplier,
+  with some stock already held, and add an inactive competing section.
+  Where the quality mod is enabled, use mixed stock and verify a non-normal
+  exact-quality request through queueing and landing. The local API describes
+  nil compiled quality as any quality. The v1 normalization to normal remains
+  in `requested_items` (U26), so resolve the intended wildcard behavior before
+  asserting an expectation for that case. — REPLY: test-file item (read-only for the
+  implementer); left with the reviewer/user with Claude's partial ruling (repeated-item +
+  multiplier + inactive-section checks yes, quality part no — base-only, U26; R47 comment
+  fixed to say nil means any quality, treated as normal like v1).
+- R44 (test, for Claude). `M5a.lua`, S5. The staging step discards the
+  `send()` return and the airborne check uses the global flight count.
+  Capture the successful send and require a one-flight increase from an
+  isolated baseline, a transition from one queued job to zero at s5a, and
+  the one inbound reservation at r5 with no cargo landed. An unrelated flight
+  can currently satisfy the airborne assertion. — REPLY: test-file item (read-only for
+  the implementer); left with the reviewer/user (Claude agreed — cheap tightening).
+- R45 (test, for Claude). `M5a.lua` never observes the hub timestamp, so
+  deleting the write in `send_one_drone` would pass. Cover this through M6
+  behavior by comparing a pad that successfully supplied with an otherwise
+  equivalent unused pad, then checking that hub treatment expires at the
+  five-minute boundary. This can use the public behavior without expanding
+  the M5a remote interface. — REPLY: test-file item (read-only for the implementer);
+  left with the reviewer/user (Claude: belongs to M6's test — the write itself is in
+  `send_one_drone`, and with R40 done `last_supply_tick` is now nil-until-first-supply,
+  which is what the M6 hub predicate needs).
+
+## Claude — 2026-12-02 — after M5a (saved by the orchestrator)
+_The reviewer couldn't write this file, so the orchestrator copied its reply here unchanged. Treat it exactly like a normal review._
+
+I couldn't save anything: the edit to `_dev/REVIEW.md` was blocked because write permission wasn't granted. Nothing in the repo has changed. Below is the review I meant to add. You can grant write access and I'll write it in, or paste it yourself.
+
+**1. Note to add to the end of Codex's R39:**
+
+> — Claude: agreed on the first half (supplier eligibility), which is blocking. The second half (recalculating requester shortfalls during the pass) is not needed. The next pass recomputes every shortfall from live counts (every 60 ticks once M5c adds the automatic pass), and v1 behaves the same way. See R46 for the scoped fix.
+
+**2. New section to add at the end of REVIEW.md:**
+
+```markdown
+## Claude — 2026-12-02 — after M5a
+
+TESTRESULTS 18:37:34 shows `RESULT: M5a PASSED` (168/0/0). Every `[M5a]` line passes, there are no untagged failures,
+and the sequence-finished check is green. I read `scripts/dispatcher.lua` end to end, plus `flights.queue_delivery`, the
+refactored `send`, remote.lua and control.lua.
+- R38 is done. The rotate handlers only call `pads.on_rotate`, and `repath_to` is gone (D6).
+- R37 is done as a comment only, which is what I asked for.
+- The shortfall formula matches SPEC. The "≤ 0 before subtracting the network" short-circuit gives the same result.
+- Inbound keys line up everywhere. Both `item_key` copies and `release_reservation` map nil quality to "normal".
+  `send` (nil) and the dispatcher ("normal") therefore share one key.
+- Payload comes from the supplier's force. There's no event registration, no on_load and no upvalue state. Iteration
+  is `pairs` over integer ids and surface indices, so it's deterministic and multiplayer-safe.
+- No player-facing text was added, so there's no locale work.
+
+Codex items: I agree with the first half of R39 (blocking, scoped in R46 below) and with R40 as an optional nit.
+
+- R46: scripts/dispatcher.lua `send_one_drone` (and the `pass.local_counts` / `pass.stock` caches). This is the
+  blocking part of R39. After a successful load, the cached "network holds outside the pad" counts for the other pads
+  on the supplier's network are stale. They still include the cargo just taken. A requesting pad on that network can
+  then pass the SPEC M5a top-up rule while its network holds nothing outside it: two outpost pads on one network, each
+  requesting and holding 50, both ship out. After `removed > 0`, take the supplier's network
+  (`pass_network(pass, supplier)`; skip this if it's `false`). For every other pad id whose `pass.net[id]` is that same
+  network and whose `pass.local_counts[id][need.key]` is cached, subtract `removed` from it, with a floor of 0. Then, if
+  that pad requests `need.key` (`request_lookup`) and its count is now ≤ 0, set `pass.stock[id][need.key] = 0`. Do this
+  arithmetically. Don't re-read `get_item_count`, so it doesn't matter when the engine updates network totals. Don't
+  touch requester shortfalls (R39's second half isn't needed). — DONE (M5a) (`send_one_drone`
+  now calls a new `invalidate_network` after `removed > 0`: it takes `pass_network(pass, supplier)`
+  (returns early on `false`), and for every other same-surface pad whose `pass.net[id]` is that
+  network and whose `pass.local_counts[id][need.key]` is cached, subtracts `removed` with a floor
+  of 0; if the pad requests `need.key` (`request_lookup`) and the corrected count is ≤ 0 it sets
+  `pass.stock[id][need.key] = 0` (creating the stock sub-table if needed). Purely arithmetic, no
+  `get_item_count` re-read; the supplier itself is skipped (its chest and the network both dropped
+  by `removed`, so its outside count is unchanged — and its own stock entry is already decremented).
+  Requester shortfalls not recomputed mid-pass, per the ruling. Throwaway probe (scratch, deleted):
+  R39's exact scenario — two requesting suppliers with 50 each on one roboport network, off-network
+  pad requests 100: with the fix only the nearer ships, the farther keeps 50+1 drone, r counts 1
+  inbound; on the unpatched code the same probe FAILS (both ship), confirming the bug and the fix.)
+- R47 (nit, optional): scripts/dispatcher.lua, the comment above `requested_items`. It says "`quality` nil means
+  normal". The 2.1.25 API says nil means *any* quality. The code's mapping to "normal" is fine (v1 parity, U26), but
+  the comment should say "nil (any quality) is treated as normal, like v1". — DONE (M5a)
+(comment above `requested_items` rewritten; code unchanged)
+
+Answers to the UNSURE items:
+- U24: (a) Yes. A circuit "Set requests" section is a request, and dispatching on it matches v1. M8 only has to keep
+  drone signals out, and `requested_items` already skips the drone item by name. (b) Agreed, it's live.
+- U25: Merging is right. The engine adds requests for the same item across sections together, so one summed need per
+  (item, quality) is the actual request. Keep it in M5b.
+- U26: Keep "normal" for now. The mod is base-only and the tests can't see the difference. Revisit only if the quality
+  mod becomes a supported configuration; the request's `comparator` would matter then too.
+- U27: Fine. M5b replaces the order; reuse `find_supplier`, `stock_of` and `remote_shortfall`.
+
+Test items (for the user; they don't block the implementer):
+- R41: Agreed on the first half. After R46, add the two-requesting-suppliers-on-one-network case: only the nearer one
+  ships, and the farther one keeps its cargo and drone. The "request initially covered locally" half isn't needed (see
+  the R39 note).
+- R42: Agreed. One supplier with two docked drones and exactly two payloads requested should give two jobs, two
+  inbound drones and 2 × items-per-drone removed. It's cheap and catches "one drone per supplier per pass".
+- R43: Partly. Add one check of a repeated item in two active sections, with a multiplier of 2 and some stock already
+  held, plus an inactive section requesting the same item. Skip the quality part: base-only (U26).
+- R44: Agreed. It's a cheap tightening; capture `send()`'s return and use a flight-count delta.
+- R45: Belongs in M6's test, not M5a's. Agreed to cover it there, together with R40.
+
+D4 desktop checks for M5a: none new. Dispatch has no GUI or player state.
+```
+
+**Summary:** M5a needs one fix, R46, before it's done. The dispatcher caches each pad's network stock for the whole pass and doesn't update it after a drone is loaded. Because of that, two outpost pads on the same network that both request an item can both ship it out. SPEC M5a forbids that. Everything else matches SPEC and DECISIONS, and R38 (D6) is in.
+
+VERDICT: CHANGES
+
+## Codex — 2026-12-02 — after M5a (first pass)
+
+Follow-up on the current tree, which already contains the initial M5a reviews
+and their fixes. The newest recorded run at 18:47:18 reports
+`RESULT: M5a PASSED` (168 passed, zero failed, zero pending). I reviewed the
+recorded checks and used the local Factorio 2.1.25 API reference for compiled
+filters, logistic-network counts and inventory removal. I did not rerun the
+game. I found no new blocking code issue. Dispatch skips invalid pad entities
+before building its surface lists, uses no player references, and keeps its
+read caches inside the synchronous call. Queue and inbound state live in
+`storage`, and dispatch adds no load handler or event registrations. The
+existing same-surface cross-force behavior is consistent with the R21 ruling.
+
+- R48 (test, for Claude). In `M5a.lua` S8/S9, the outside stock is either
+  zero or 200. Those cases pass even if `scripts/dispatcher.lua`'s `stock_of`
+  incorrectly requires enough outside stock to replace the entire shipment,
+  or caps the shipment at the outside stock. Set S9's passive provider to one
+  copper cable and still expect s9a to send 60. Also try S8 with s8a outside
+  any network. It should still keep its 150 circuits and its drone, since a
+  requesting supplier needs outside stock even when its network is absent. — REPLY:
+  test-file item (read-only for the implementer, WORKFLOW ownership table); left with
+  the reviewer/user. (Claude agreed with both variants in the after-M5a review.)
+- R49 (test, for Claude). In `M5a.lua` S13, the supplier and requester
+  share the researched force. The case would pass if `send_one_drone` in
+  `scripts/dispatcher.lua` used the requester's payload tier. Put the
+  requester on a second force with 100 kg payload and keep the supplier on
+  the researched 250 kg force. Give the supplier one docked drone and enough
+  uranium-238, request six, and assert that a single job takes five from the
+  supplier and counts one drone inbound. This also covers cross-force
+  eligibility under R21. — REPLY: test-file item (read-only for the implementer);
+  left with the reviewer/user. (Claude agreed; the current code already uses the
+  supplier's force payload tier.)
+- R50 (test, for Claude). `M5a.lua` S1 verifies delivery and clears the
+  inbound drone count, but a regression that leaves the cargo reservation
+  behind in `scripts/flights.lua`'s `arrive` would still pass. After the
+  first delivery, raise r1's iron-plate target from 100 to 120 and dispatch
+  again. With sa out of docked drones and sb still eligible, expect sb to
+  queue one job carrying exactly 20 plates. This checks that subsequent
+  passes see the landed plates once and that the cargo reservation is gone. — REPLY:
+  test-file item (read-only for the implementer); left with the reviewer/user.
+  (Claude agreed.)
+
+Recommendation: APPROVED.
+
+## Claude — 2026-12-02 — after M5a
+
+TESTRESULTS 18:47:18 shows `RESULT: M5a PASSED` (168/0/0). I re-read `scripts/dispatcher.lua` end to end, the
+`queue_delivery`/`send` split in flights.lua, the R40 change in pads.lua, remote.lua and control.lua.
+- R46 is done correctly. `invalidate_network` only touches pads whose network and local count are already cached.
+  A pad on that network that hasn't been read yet will read live counts later, after the removal, so it's right
+  either way. The supplier itself is skipped, which is correct: its chest and its network drop by the same amount.
+  A requesting pad's stock always caches its local count first (`stock_of`), so "stock cached but local count not
+  cached" can't happen on a requesting pad. The arithmetic covers every case that matters.
+- R40 is done. `last_supply_tick` is nil until the first supply. M6 must treat nil as "not a hub" (STATUS has the note).
+- R47 is done (comment only).
+- Inbound bookkeeping is the same everywhere. `queue_delivery` adds `count` under `item_key(name, quality)`. `arrive`
+  subtracts it (with a floor of 0), `release_reservation` reverses it for queued jobs, and `reroute` moves it. nil
+  quality and "normal" give the same key in all three places.
+- There's still no event registration, no on_load and no upvalue state. The `pass` cache lives only for the call.
+  `pairs` runs over integer pad ids and surface indices, and ties go to the first pad found, so the order is
+  deterministic. LuaLogisticNetwork compared with `==` compares identity, which is what's wanted here.
+- SPEC M5a is fully covered and nothing beyond it is included (no priorities, load modes or automatic pass).
+- No player-facing text was added, so there's no locale work.
+
+Codex's first pass (R48–R50) has only test items. I agree with all three; they're answered below.
+
+- R51 (nit, optional): scripts/dispatcher.lua `item_key`, scripts/flights.lua `item_key` and scripts/pads.lua
+  `release_reservation` (the inline `name .. "/" .. (quality or "normal")`). That's now three copies of the inbound-key
+  rule. If one of them changes (for example, if M5b/M5c start keeping a real quality), reservations stop cancelling out
+  and the shortfalls drift without any error. Put one `item_key` in a shared place that sits low in the require order
+  (constants.lua, or a function exported from pads.lua) and use it in all three. — DONE (M5b)
+(`C.item_key` added to scripts/constants.lua as a pure function; dispatcher.lua's local copy
+deleted, flights.lua's `item_key` is now an alias to it, pads.lua `release_reservation` uses
+it. grep: no remaining inline `"/" .. (quality or "normal")` in the mod.)
+
+Test items (for the user; they don't block the implementer):
+- R48: Agreed. Both variants are cheap. With one copper cable outside, s9a should still send 60. That pins down the
+  "holds some outside" reading, which is v1's 1:1 rule. With s8a off any network, it should keep its circuits and its
+  drone, because with no network there's nothing outside the pad to top it up. The current code passes both.
+- R49: Agreed. A requester on a second, unresearched force (100 kg payload) and the supplier on the researched force
+  (250 kg) should give one job of 5 uranium-238. Cross-force service on one surface is the R21 parity ruling, so
+  that's the expected result, not a bug.
+- R50: Agreed. Raising r1's request to 120 after the first landing and expecting exactly 20 from sb is the cheapest
+  way to catch a cargo reservation that never gets released.
+- R41–R44 (agreed in the previous review) are still not in `M5a.lua`. I'd add them in the same edit as R48–R50.
+
+D4 desktop checks for M5a: none new. Dispatch has no GUI and no per-player state.
+
+## Codex — 2026-12-02 — after M5b (first pass)
+
+The latest run at 19:58:29 reports `RESULT: M5b PASSED` (188 passed, 0 failed, 0 pending). The findings below are from source review against SPEC and `origin/main`. Same-surface cross-force service follows R21, and the payload uses the supplier's force. Dispatch has no player dependency, its pass cache is local to the call, and M5b adds no event handlers or `on_load` code.
+
+- R52 (blocking) — `scripts/dispatcher.lua`, `serve_group` and `dispatch`. The starting pad and starting request can repeat across passes with unchanged membership and persistent shortfalls. With two equally ranked pads and two drones, a full round visits A then B, so writing the position after the last shipment points back to A. A second pass supplied with another two drones again gives A first pick of the suppliers. Likewise, if one pad gets one drone for X and one for Y, its saved need cursor wraps back to X. An empty pass also leaves both cursors unchanged. In v1, `dispatch_all` increments `storage.dispatch_round` once per pass and `serve_level` derives the pad offset and each initial request offset from that counter. Restore that behavior with a persisted pass counter and pass-local request cursors. Sort the merged needs by item/quality key before applying the offset, as v1 does. The API documents sequential indices for compiled filters and gives no slot-order guarantee. Preserve one shipment per pad per round. — DONE (M5b)
+  (`dispatch()` bumps a persistent `storage.dispatch_round` once per pass, including
+  passes that ship nothing (v1 `dispatch_all`); the field is initialised in
+  control.lua's `ensure_storage`. `serve_group` is a faithful port of v1
+  `serve_level`: pad offset `round % #members` per priority group over the
+  id-sorted members, each pad's request cursor pass-local (a plain local table)
+  starting at `round % #needs`, advanced one past each tried request; needs sorted
+  by `key` before the offset is applied. `storage.dispatch_rot`, its
+  `ensure_storage` line and `rotation_state()` are deleted (grep: no users left);
+  the unbounded `rot.need[pad_id]` entries for removed pads are gone with them. One
+  shipment per pad per round preserved (the `break` on success). Test evidence:
+  `ftest --milestone M5b` run 1 `RESULT: M5b PASSED` (188/0/0) — S5 flips the
+  starting pad across the two consecutive passes (p15 won pass A, p25 got pass B's
+  restocked drone) and S6b flips the starting request (solid-fuel then
+  iron-gear-wheel), both of which the cursor version could only pass by luck of
+  single-shipment passes.)
+- R53 (test, for Claude) — `M5b.lua`, S5 and S6b. One successful shipment in each pass makes advancing past the last shipment look like rotating the first turn. Add a two-pass case with two pads at one priority, both needing the same item for both passes. Give each of two suppliers enough stock and drones for one shipment per pass, with one supplier nearer to both pads. Track who gets the near supplier's shipment each time and assert that it flips, even though each pad gets one drone on both passes. For requests, use one pad with two persistent shortfalls and two suppliers that each stock both items, one supplying per pass from each distance. Check which item the nearer supplier loses and require it to flip. Keep passes consecutive and loads invariant under M5c. — REPLY: test-file item
+  (tests are read-only for the implementer, WORKFLOW ownership table); left with
+  the reviewer/user. Note for whoever extends it: with the R52 fix in, the deciding
+  pass now rotates via `storage.dispatch_round`, so this scenario tests real
+  rotation on the current code (Claude agreed it is the check that catches R52).
+- R54 (test, for Claude) — `M5b.lua`, S4/S4b and S6. All sendable pads in the pad-turn scenarios have one request, and the request-turn scenario has only one sendable pad. A scheduler giving a pad one drone per request before yielding could pass all these checks. Make two equal-priority pads compete for a supplier's two drones. Give one pad two sendable requests and the other one sendable request, with shortfalls big enough for multiple loads. Check that each pad gets exactly one drone regardless of the first turn. — REPLY: test-file item
+  (read-only for the implementer); left with the reviewer/user (Claude agreed; the
+  current code passes it — the `break` after a successful send caps each pad at one
+  shipment per round).
+- R55 — `scripts/dispatcher.lua`, `set_priority`. A recently destroyed pad can still resolve through `pads.data_for_unit` until `on_object_destroyed` clears the lookup. Its callback can run at the end of this tick or the next tick, as documented by `LuaBootstrap.register_on_object_destroyed`. During that window the setter returns true and edits an orphaned record. Require a live `data.entity` before accepting the change, as `flights.send` does. — Claude: not needed as a blocking fix, because the orphaned record is deleted by `on_object_destroyed` within a tick, and nothing reads its priority in the meantime (`dispatch` skips invalid entities, and M7's GUI only calls with a live pad). The only effect is `true` instead of `false` from a test-only remote. It's still a one-line consistency fix (`if not (data.entity and data.entity.valid) then return false end`), so do it while you're in `set_priority` for R52. Treat it as (nit, optional). — DONE (M5b) (`set_priority`
+  now refuses with `if not (data.entity and data.entity.valid) then return false
+  end`, exactly the `flights.send` pattern; done together with the R52 edit as
+  asked.)
+- R56 (test, for Claude) — `M5b.lua`, S5/S6b and S1. The same-session passes also succeed with rotation state held in a module local. The current code persists it in `storage`. If the harness supports a save and reload between passes, run the deciding pass after reload and check that the first turn still rotates. Read a non-default priority back from the same pad after reload as well. — REPLY: test-file item
+  (read-only for the implementer); left with the reviewer/user. Claude's ruling
+  stands: only worth doing if ftest supports save/reload mid-test (it does not, per
+  the R27 note); `storage.dispatch_round` persistence is covered by review — the
+  counter is initialised in `ensure_storage` and read/written only through
+  `storage`, with no module locals.
+
+Recommendation: CHANGES.
+
+## Claude — 2026-12-02 — after M5b
+
+TESTRESULTS 19:58:29 shows `RESULT: M5b PASSED` (188/0/0). I read the whole of `scripts/dispatcher.lua`, the R51 change
+(`C.item_key` in constants.lua, used in flights.lua and pads.lua), remote.lua, control.lua and `M5b.lua`, and compared
+the ordering against v1 (`origin/main` control.lua, `serve_level`/`dispatch_all`, lines 1164-1240).
+- R51 is done. There is one key rule, and all three users call it. A nil quality maps to "normal" everywhere.
+- Priority groups are correct. Groups are sorted high to low, and each one is fully served before the next starts.
+  Members and pads are sorted by id, so the order is deterministic. "One drone per pad per round" holds, and the rounds
+  stop only after a whole round ships nothing.
+- `set_priority` and the `pad().priority` report match the SPEC remote table. There's no event registration, no
+  on_load and no upvalue state, so it's desync-safe.
+- No player-facing text was added, so there's no locale work.
+
+Codex's R52 is right and blocks. I checked it by hand. With pads A and B, both shipping in round 1 gives
+`next_start = (1 + 1) % 2 = 0`. Round 2 ships nothing and returns 0, so A goes first again on the next pass. The
+same happens to the need cursor whenever a pad ships every one of its needs once. "Advance past the last shipper"
+only rotates the start when the last round was cut short. When every member gets a turn, the next pass starts with
+the same pad, which breaks the SPEC line "the pad and request that go first rotate from one pass to the next".
+S5/S6b pass only because each of their passes has exactly one shipment (see R53). Fix R52 the way v1 does it:
+- Keep a persistent `storage.dispatch_round`. Initialise it in `ensure_storage`, read it as `(storage.dispatch_round
+  or 0) + 1` in `dispatch()`, and bump it once per pass, including passes that ship nothing.
+- The pad offset is `round % #pads` for each priority group. The per-pad request cursor is pass-local and starts at
+  `round % #needs`. Drop `storage.dispatch_rot` and its `ensure_storage` line. D5 means no migration, and a leftover
+  table in a dev save is harmless. This also removes the unbounded `rot.need[pad_id]` entries for removed pads.
+- Sorting each pad's merged needs by `key` is v1's order. It makes the rotation independent of the order of the
+  compiled filters. I'd do it, but it doesn't block.
+
+My items:
+- R57 (nit, optional): scripts/dispatcher.lua `serve_group` (or its R52 replacement). A need whose `find_supplier`
+  fails is tried again in every later round of the same pass. Within one pass, stock and docked drones only go down,
+  so once a need fails it can't succeed until the next pass. Mark it `need.stuck = true` on the first failure and skip
+  it afterwards, as v1 does. On a busy surface this saves (rounds × unsupplied needs × candidates) `find_supplier`
+  scans per pass, and that adds up once M5c runs the pass every 60 ticks. — DONE (M5b) (the R52
+  replacement of `serve_group` ports v1's `serve_level` verbatim in this respect:
+  the walk condition is `need.shortfall > 0 and not need.stuck`, and a failed
+  `send_one_drone` sets `need.stuck = true`, so a hopeless need costs exactly one
+  `find_supplier` scan per pass. The flag lives on the pass-local need tables, so
+  the next pass re-derives needs and retries with fresh eyes.)
+
+UNSURE answers:
+- U28: Use the strict per-pass counter (R52), not continuing cursors. The cursor version fails exactly when everyone
+  ships, which is the common case.
+- U29: This goes away with the counter. `round % #members` over the current sorted list is v1's behaviour. Changes in
+  membership shift who goes first, and that's fine.
+- U30: Your reading is right. Each pad gets one drone per round, and inside a pad it walks its needs until one ships.
+  v1 does the same (the `break` after a successful `send_one_drone`). Keep it.
+- U31: true/false, floor and clamp are fine. Once R52 lands, the lazy `rotation_state()` goes too. Replace it with
+  `storage.dispatch_round or 0`.
+
+Test items (for the user; they don't block the implementer):
+- R53: Agreed. This is the check that catches R52. Two equal-priority pads both ship in pass A and in pass B, and the
+  pad that gets the nearer supplier's load must flip. The current code fails it, and v1 passes it.
+- R54: Agreed. It's cheap and pins down U30's per-pad cap. The current code passes it.
+- R56: Only if ftest supports a save and reload mid-test. I don't think it does. The code puts the round counter in
+  `storage`, and review covers that. I wouldn't build harness support just for this.
+
+D4 desktop checks for M5b: none new. Priority has no GUI until M7.
+
+## Codex — 2026-12-02 — after M5b (first pass)
+
+Reviewed the fixes against SPEC, DECISIONS and the v1 dispatcher. The 20:10:42
+log records `RESULT: M5b PASSED` (188 passed, 0 failed, 0 pending). I reviewed
+the recorded run and the test source without rerunning Factorio.
+
+The pass counter is persisted in `storage`, advances on every call and sets
+the initial pad and request positions in their sorted lists. The within-pass
+request cursor is local to the pass. Dispatch and the priority setter check
+entity validity before using the entity. Dispatch has no player dependency.
+Same-surface cross-force service follows R21 and uses the supplier's force for
+payload. M5b adds no event handlers or `on_load` code. The shared cargo key
+preserves reservation accounting. I found no blocking implementation issue.
+R53 and R54 remain open for the test owner.
+
+- R58 (test, for Claude) — `M5b.lua`, S2/S6/S7, and
+  `scripts/dispatcher.lua`, `serve_group` and `dispatch`. The assertions
+  do not require service to continue past an unsupplyable request. In S6 both
+  requests can ship, and in S7 a higher priority is already covered when the
+  next lower priority gets a drone. Add a high-priority pad with one unavailable
+  item and one available item, plus a low-priority pad requesting the same
+  available item. With both available shortfalls sized at one full load and
+  two drones ready, assert in one pass that each pad receives a drone and no
+  supplier ships the unavailable item. Run with the unavailable request first
+  in the high pad's scan, or exercise both initial offsets. This catches both
+  wasting a pad's turn on a failed request and blocking lower priorities on
+  an unfillable higher-priority shortfall.
+- R59 (test, for Claude) — `M5b.lua`, S1 and S7, and
+  `scripts/dispatcher.lua`, `set_priority` and `dispatch`. S1 changes
+  the reported value on a pad with no demand. The dispatch scenarios set all
+  priorities before the first contested pass. A dispatcher that caches a pad's
+  priority on its first active pass would still pass. Give two pads persistent
+  shortfalls for the same item and one full load per pass from a shared supplier.
+  After the higher-priority pad takes the first load, swap their priorities
+  without editing either request, then restock and assert that the newly
+  higher-priority pad gets the next load.
+- R60 (test, for Claude) — `M5b.lua`, S5/S6b, and
+  `scripts/dispatcher.lua`, `dispatch`. Both observed passes ship cargo,
+  so a counter that advances only on productive passes also passes. Add a
+  variant of S5 with one extra explicit dispatch after levelling the shortfalls
+  and before restocking the supplier. Check that the intervening pass changes no
+  queue or inbound counts. Keep both pads in the same two-member priority group
+  and run all three passes in one tick. Two advances bring the original starter
+  back for the restocked pass, as required by the per-pass rotation in R52.
+
+Recommendation: APPROVED.
+
+## Claude — 2026-12-02 — after M5b
+
+TESTRESULTS 20:10:42 shows `RESULT: M5b PASSED` (188/0/0). I re-read `scripts/dispatcher.lua` in full, the
+control.lua/remote.lua diffs, and compared `serve_group`/`dispatch` line by line against v1 `serve_level`/`dispatch_all`
+(`origin/main` control.lua 1164-1240).
+- R52 is done, and it's a faithful port. `storage.dispatch_round` is bumped once per pass (empty passes too) and is
+  initialised in `ensure_storage`. The pad offset is `round % #members`, and the request cursor is pass-local and
+  starts at `round % #needs`. Needs are sorted by key. The `break` on success keeps one drone per pad per round.
+  `dispatch_rot` and `rotation_state` are gone. The only match left is the comment in control.lua.
+- R55 is done. It's the same live-entity guard as `flights.send`.
+- R57 is done. `need.stuck` lives on the pass-local need tables, so the next pass retries.
+- Priority lives on the pad record, so it survives rotation (same id). `pad()` reads `data.priority or
+  C.DEFAULT_PRIORITY`. `set_priority` clamps ±inf correctly via floor + clamp. There's no on_load, no upvalue state and
+  no new event registration, so it's desync-safe. The only new storage field is a number.
+- No player-facing text was added, so there's no locale work.
+- I agree with Codex's first pass. It has no implementer items, so nothing needs a `— Claude: not needed` note.
+
+My items:
+- R61 (nit, optional): scripts/dispatcher.lua `dispatch` / `request_lookup`. Each pad's compiled filters are read
+  twice per pass. `dispatch` calls `requested_items` to build needs, and `request_lookup` calls it again for any
+  candidate supplier that holds the item. While building the merged needs in `dispatch`, also fill
+  `pass.lookup[data.id]` (one `true` per merged key, drone filters already skipped). Then `request_lookup` only falls
+  back to `requested_items` on a cache miss. This is a small saving once M5c runs the pass every 60 ticks, and it gives
+  identical results. While you're there, the second `table.sort(members, ...)` is redundant, because members are
+  appended in `pads_on_surface` order, which is already sorted by id. Harmless, so remove it or leave it. — DONE (M5c)
+  (`dispatch` now fills `pass.lookup[data.id]` with one `true` per merged need key right after
+  building `merged`/`order`, so `request_lookup` hits the cache for every pad on a dispatched
+  surface and the `requested_items` fallback only runs for a pad dispatch itself skipped; the
+  redundant `table.sort(members, ...)` is gone with a comment saying why members are id-sorted
+  by construction. Same keys as the old lazy build — merged needs come from the same
+  `requested_items` list.)
+
+UNSURE answers:
+- U32: Keep the single global counter. It's v1 parity. Every group and surface in one pass sees the same round, so the
+  rotation is fair within each group. A surface whose passes coincide with other surfaces' traffic just advances by
+  more than one sometimes. With two members, a +2 jump repeats the starter, but only when two passes run back to back
+  with no other change. It doesn't add up to systematic unfairness, and M5c's automatic pass bumps once per 60 ticks
+  for all surfaces at once anyway.
+
+Test items (for the user; they don't block the implementer):
+- R53, R54: still not in `M5b.lua`. My earlier rulings stand. R53 is the check that really proves R52, and the current
+  code should pass both.
+- R58: Agreed. One pass covers both failure modes (a pad's turn wasted on an unsuppliable request, and lower
+  priorities blocked by an unfillable higher one). Put the unavailable item's key first in sort order (for example
+  "copper-cable" vs "iron-plate") and run it on a pass where `round % 2` makes it the starting request. Or just run
+  two passes with restocking. The current code passes it (`stuck` + continue to the next need).
+- R59: Agreed, but it's low value. Priority is read fresh from `data.priority` on every pass, and there's no cache to
+  go stale. Add it only if it fits next to S7 cheaply.
+- R60: Agreed. It pins down "bump on empty passes too" (v1 parity, and the M5c automatic pass will run many empty
+  passes). The expectation is right: with two members, three consecutive passes give the original starter on the third.
+
+D4 desktop checks for M5b: none new. Priority has no GUI until M7.
+
+VERDICT: APPROVED
+

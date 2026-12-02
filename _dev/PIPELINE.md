@@ -2,8 +2,8 @@
 Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
-**Status:** running  
-**Updated:** 2026-12-02 21:15
+**Status:** idle  
+**Updated:** 2026-12-02 21:20
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -16,13 +16,17 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M4 flights (issue #5 · `scripts/flights.lua | done | 1 | 2 | 0 | RESULT: M4 PASSED |
 | M5a shortfalls and suppliers (issue #13 · pa | done | 1 | 2 | 0 | RESULT: M5a PASSED |
 | M5b priorities and taking turns (issue #14 · | done | 1 | 2 | 0 | RESULT: M5b PASSED |
-| M5c loads and the automatic pass (issue #15  | review | 1 | 2 | 0 | RESULT: M5c PASSED |
-| M6 rebalancing (issue #7 · `scripts/rebalan | implement | 0 | 0 | 0 |  |
+| M5c loads and the automatic pass (issue #15  | done | 1 | 2 | 0 | RESULT: M5c PASSED |
+| M6 rebalancing (issue #7 · tests: junior ·  | implement | 0 | 0 | 0 |  |
 | M7 pad panel (issue #8 · `scripts/gui.lua`) | implement | 0 | 0 | 0 |  |
 | M8 circuit network (issue #9 · `scripts/cir | implement | 0 | 0 | 0 |  |
 | M9 blueprints, settings paste, polish (issu | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-02 21:20  M5c: _dev compacted for the next milestone: REVIEW + STATUS 166 KB -> 20 KB (history in _dev/archive/)
+- 2026-12-02 21:16  finished the requested range (M0 to M5c)
+- 2026-12-02 21:16  M5c: every part of #6 is approved (M5a, M5b, M5c) - closed it
+- 2026-12-02 21:16  M5c: VERDICT APPROVED
 - 2026-12-02 21:15  M5c: codex first pass recommends APPROVED
 - 2026-12-02 21:14  M5c: review round 2 by codex then claude
 - 2026-12-02 21:14  M5c: junior exited 0; orchestrator ftest -> RESULT: M5c PASSED
@@ -99,7 +103,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 18:47  M5a: review round 2 by codex then claude
 - 2026-12-02 18:47  M5a: junior exited 0; orchestrator ftest -> RESULT: M5a PASSED
 - 2026-12-02 18:41  M5a: junior attempt 1/5 (fixing review items)
-- 2026-12-02 18:41  M5a: VERDICT CHANGES
-- 2026-12-02 18:41  M5a: the review didn't reach REVIEW.md - the orchestrator saved the reply there (check the reviewer's write permissions)
-- 2026-12-02 18:39  M5a: codex first pass recommends CHANGES
-- 2026-12-02 18:37  M5a: review round 1 by codex then claude
