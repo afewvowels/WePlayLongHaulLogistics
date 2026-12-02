@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-02 18:47
+**Updated:** 2026-12-02 18:48
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -14,7 +14,7 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M2 building, removing, rotating (issue #3 · | done | 1 | 2 | 0 | RESULT: M2 PASSED |
 | M3 drone slots and research tiers (issue #4 | done | 1 | 2 | 0 | RESULT: M3 PASSED |
 | M4 flights (issue #5 · `scripts/flights.lua | done | 1 | 2 | 0 | RESULT: M4 PASSED |
-| M5a shortfalls and suppliers (issue #13 · pa | fix_review | 1 | 1 | 0 | RESULT: M5a PASSED |
+| M5a shortfalls and suppliers (issue #13 · pa | review | 1 | 2 | 0 | RESULT: M5a PASSED |
 | M5b priorities and taking turns (issue #14 · | implement | 0 | 0 | 0 |  |
 | M5c loads and the automatic pass (issue #15  | implement | 0 | 0 | 0 |  |
 | M6 rebalancing (issue #7 · `scripts/rebalan | implement | 0 | 0 | 0 |  |
@@ -23,6 +23,8 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M9 blueprints, settings paste, polish (issu | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-02 18:48  M5a: codex first pass recommends APPROVED
+- 2026-12-02 18:47  M5a: review round 2 by codex then claude
 - 2026-12-02 18:47  M5a: junior exited 0; orchestrator ftest -> RESULT: M5a PASSED
 - 2026-12-02 18:41  M5a: junior attempt 1/5 (fixing review items)
 - 2026-12-02 18:41  M5a: VERDICT CHANGES
@@ -101,5 +103,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 14:29  M2: junior attempt 1/5 (fixing review items)
 - 2026-12-02 14:29  M2: VERDICT CHANGES
 - 2026-12-02 14:26  M2: review round 1 by claude
-- 2026-12-02 14:26  M2: junior exited 0; orchestrator ftest -> RESULT: M2 PASSED
-- 2026-12-02 14:15  M2: junior attempt 1/5

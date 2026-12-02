@@ -764,3 +764,41 @@ D4 desktop checks for M5a: none new. Dispatch has no GUI or player state.
 **Summary:** M5a needs one fix, R46, before it's done. The dispatcher caches each pad's network stock for the whole pass and doesn't update it after a drone is loaded. Because of that, two outpost pads on the same network that both request an item can both ship it out. SPEC M5a forbids that. Everything else matches SPEC and DECISIONS, and R38 (D6) is in.
 
 VERDICT: CHANGES
+
+## Codex — 2026-12-02 — after M5a (first pass)
+
+Follow-up on the current tree, which already contains the initial M5a reviews
+and their fixes. The newest recorded run at 18:47:18 reports
+`RESULT: M5a PASSED` (168 passed, zero failed, zero pending). I reviewed the
+recorded checks and used the local Factorio 2.1.25 API reference for compiled
+filters, logistic-network counts and inventory removal. I did not rerun the
+game. I found no new blocking code issue. Dispatch skips invalid pad entities
+before building its surface lists, uses no player references, and keeps its
+read caches inside the synchronous call. Queue and inbound state live in
+`storage`, and dispatch adds no load handler or event registrations. The
+existing same-surface cross-force behavior is consistent with the R21 ruling.
+
+- R48 (test, for Claude). In `M5a.lua` S8/S9, the outside stock is either
+  zero or 200. Those cases pass even if `scripts/dispatcher.lua`'s `stock_of`
+  incorrectly requires enough outside stock to replace the entire shipment,
+  or caps the shipment at the outside stock. Set S9's passive provider to one
+  copper cable and still expect s9a to send 60. Also try S8 with s8a outside
+  any network. It should still keep its 150 circuits and its drone, since a
+  requesting supplier needs outside stock even when its network is absent.
+- R49 (test, for Claude). In `M5a.lua` S13, the supplier and requester
+  share the researched force. The case would pass if `send_one_drone` in
+  `scripts/dispatcher.lua` used the requester's payload tier. Put the
+  requester on a second force with 100 kg payload and keep the supplier on
+  the researched 250 kg force. Give the supplier one docked drone and enough
+  uranium-238, request six, and assert that a single job takes five from the
+  supplier and counts one drone inbound. This also covers cross-force
+  eligibility under R21.
+- R50 (test, for Claude). `M5a.lua` S1 verifies delivery and clears the
+  inbound drone count, but a regression that leaves the cargo reservation
+  behind in `scripts/flights.lua`'s `arrive` would still pass. After the
+  first delivery, raise r1's iron-plate target from 100 to 120 and dispatch
+  again. With sa out of docked drones and sb still eligible, expect sb to
+  queue one job carrying exactly 20 plates. This checks that subsequent
+  passes see the landed plates once and that the cargo reservation is gone.
+
+Recommendation: APPROVED.
