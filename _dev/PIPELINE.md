@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-02 23:14
+**Updated:** 2026-12-02 23:15
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -19,11 +19,14 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M5c loads and the automatic pass (issue #15  | done | 1 | 2 | 0 | RESULT: M5c PASSED |
 | M6 rebalancing (issue #7 · tests: junior ·  | done | 1 | 1 | 0 | RESULT: M6 PASSED |
 | M7a the panel and what it shows (issue #16 · | done | 1 | 2 | 0 | RESULT: M7a PASSED |
-| M7b the panel's controls (issue #17 · part o | review | 1 | 3 | 0 | RESULT: M7b PASSED |
+| M7b the panel's controls (issue #17 · part o | done | 1 | 3 | 0 | RESULT: M7b PASSED |
 | M8 circuit network (issue #9 · `scripts/cir | implement | 0 | 0 | 0 |  |
 | M9 blueprints, settings paste, polish (issu | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-02 23:15  M7b: _dev compacted for the next milestone: REVIEW + STATUS 56 KB -> 35 KB (history in _dev/archive/)
+- 2026-12-02 23:15  M7b: every part of #8 is approved (M7a, M7b) - closed it
+- 2026-12-02 23:15  M7b: VERDICT APPROVED
 - 2026-12-02 23:14  M7b: codex first pass recommends APPROVED
 - 2026-12-02 23:13  M7b: review round 3 by codex then claude
 - 2026-12-02 23:13  M7b: junior exited 0; orchestrator ftest -> RESULT: M7b PASSED
@@ -101,6 +104,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 21:21  M6: the test has no [M6] checks yet - the test-writer goes first
 - 2026-12-02 21:21  run started (M0 to M6)
 - 2026-12-02 21:20  M5c: _dev compacted for the next milestone: REVIEW + STATUS 166 KB -> 20 KB (history in _dev/archive/)
-- 2026-12-02 21:16  finished the requested range (M0 to M5c)
-- 2026-12-02 21:16  M5c: every part of #6 is approved (M5a, M5b, M5c) - closed it
-- 2026-12-02 21:16  M5c: VERDICT APPROVED

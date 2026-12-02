@@ -205,7 +205,7 @@
     },
     "M7b": {
       "title": "the panel's controls (issue #17 \u00b7 part of #8 \u00b7 tests: junior \u00b7 `scripts/gui.lua`)",
-      "phase": "review",
+      "phase": "done",
       "attempts": 1,
       "review_rounds": 3,
       "escalations": 0,
@@ -225,6 +225,9 @@
     }
   },
   "events": [
+    "2026-12-02 23:15  M7b: _dev compacted for the next milestone: REVIEW + STATUS 56 KB -> 35 KB (history in _dev/archive/)",
+    "2026-12-02 23:15  M7b: every part of #8 is approved (M7a, M7b) - closed it",
+    "2026-12-02 23:15  M7b: VERDICT APPROVED",
     "2026-12-02 23:14  M7b: codex first pass recommends APPROVED",
     "2026-12-02 23:13  M7b: review round 3 by codex then claude",
     "2026-12-02 23:13  M7b: junior exited 0; orchestrator ftest -> RESULT: M7b PASSED",
@@ -301,9 +304,6 @@
     "2026-12-02 21:21  M6: test-writer (junior) attempt 1",
     "2026-12-02 21:21  M6: the test has no [M6] checks yet - the test-writer goes first",
     "2026-12-02 21:21  run started (M0 to M6)",
-    "2026-12-02 21:20  M5c: _dev compacted for the next milestone: REVIEW + STATUS 166 KB -> 20 KB (history in _dev/archive/)",
-    "2026-12-02 21:16  finished the requested range (M0 to M5c)",
-    "2026-12-02 21:16  M5c: every part of #6 is approved (M5a, M5b, M5c) - closed it",
-    "2026-12-02 21:16  M5c: VERDICT APPROVED"
+    "2026-12-02 21:20  M5c: _dev compacted for the next milestone: REVIEW + STATUS 166 KB -> 20 KB (history in _dev/archive/)"
   ]
 }

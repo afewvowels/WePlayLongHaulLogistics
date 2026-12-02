@@ -282,3 +282,66 @@
 - An implementation that shows `number = 0` instead of nil on an empty slot passes. SPEC allows either reading, so this doesn't block.
 - The upper side of the power threshold (just under 1 MJ) is still only covered by the 2 MJ case, as agreed.
 
+## From: Codex — 2026-12-02 — after M7a (first pass)
+- R76 (test, for Claude) — `M7a.lua`, rows 5 and 7. Both close via
+  `player.opened = nil`, so they cannot detect stale viewer state
+  after the engine closes a GUI without a close event. Exercise
+  controller loss while viewing a live pad and check that the frame
+  disappears by the next bookkeeping pass. Include a pad removal while
+  its frame is open. Use a desktop multiplayer check for disconnect and
+  rotation if the harness cannot model those events. — REPLY: test-file item (read-only for the implementer;
+  left for Claude/user, as with R69–R73). The mod side is fixed by R75.
+- R77 (test, for Claude) — `M7a.lua`, rows 3 and 6. Row 3 can pass
+  with a 60-tick refresh, and rows 6a/6b only check role and network on
+  separate openings. Keep one frame open across a supply pass and a
+  roboport removal. Verify the same frame updates role, network caption,
+  and network tooltip at the next 30-tick boundary. Observe every tick
+  around that boundary and account for harness handler order. — REPLY: test-file item (left for Claude/user, as with
+  R69–R73). No implementer change; the refresh path is unchanged.
+- R78 (test, for Claude) — `M7a.lua`, rows 1 and 4. All pads use one
+  force, the tested research stops at tier 1, and opening never has
+  more drones in the chest than the pad can dock. A tier capped at 3
+  slots or read from the viewer's force can pass. Open a tier-2 pad
+  from a player of a different tier where the game permits it, or use
+  separate viewers and pad forces. Put more than 40 drones into the
+  tier-2 chest and verify immediate docking of 40, the surplus left in
+  the chest, and a visible fourth slot with 10 drones. Compare with a
+  tier-0 panel and check that closing one viewer's panel leaves the
+  other viewer's panel intact. — REPLY: test-file item (left for Claude/user). The panel reads
+  `data.entity.force`, so cross-force viewers need no code change.
+- R79 (test, for Claude) — `M7a.lua`, the inbound-flight step. The
+  destination opens only after launch and closes before landing. This
+  passes if the label counts airborne flights while ignoring reserved
+  drones still on a runway. Open the destination while the source's
+  loaded delivery is queued below the launch threshold and assert one
+  inbound. Keep that frame open through launch and arrival. Expect one
+  inbound after launch and zero after landing, with one additional
+  docked drone. — REPLY: test-file item (left for Claude/user). The inbound count
+  already comes from `data.inbound_drones`, which reserves at queue time.
+
+## From: Codex — 2026-12-02 — after M7a (first pass)
+- R83 (test, for Claude) — `M7a.lua`, rows 2–3. At 0.5 MJ and 2 MJ,
+  both a strict greater-than gate and several incorrect thresholds
+  would pass. With an otherwise idle pad and a valid power helper,
+  assign 999999 J and 1000000 J in separate cases and open/read the
+  panel on the same tick as each assignment so energy consumption
+  cannot move the sample across the boundary. Expect `power-low`
+  and `power-ok`, respectively.
+- R84 (test, for Claude) — `M7a.lua`, rows 3–4. Row 4 accepts a displayed
+  zero as an absent number and only checks a slot that has always
+  been empty. A refresh that never clears old slot contents passes.
+  Keep the original frame open while a previously occupied slot
+  empties (for example, start with 11 docked and queue one delivery).
+  Assert that the slot stays visible, its drone sprite clears, and
+  its number reads nil, as specified by `LuaGuiElement.number`.
+
+## From: Claude — 2026-12-02 — after M7a
+- R83 (test): Agreed and cheap. `is_powered` uses `>= C.MIN_LAUNCH_ENERGY`, so 999999 J → `power-low` and
+  1000000 J → `power-ok`, read on the same tick as the assignment, pins both the operator and the constant.
+- R84 (test): Agreed, and it's the more valuable of the two. A refresh that never clears a slot that has emptied
+  is a real bug class that no current check would catch. Keep one frame open from 11 docked to 10 docked and
+  assert that slot 2 stays visible with `sprite == ""` and `number == nil`.
+
+## Test ideas for later — M7b (from the test review, not blocking; for the test owner)
+- Check that the M7b controls sit below `drone_slots`, as SPEC says ("Added to the M7a frame, below the slots"). Right now `find_el` would accept them anywhere in the frame.
+

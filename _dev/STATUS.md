@@ -172,93 +172,6 @@ No storage-shape change: pads already carry `priority`, `fill`, `read_stats`,
   mirrored, close→change→reopen shows 7/left, numeric field flags), all 244
   earlier checks still green, no script errors in factorio-current.log.
 
-### M7a (2026-12-02, attempt 2 — review fixes)
-Fixed the open M7a review items (R75 blocking; R81 nit; R80 verified). No other
-files touched; no data/settings/locale/storage-shape changes.
-
-- R75 — stale `storage.open` entries: `on_gui_closed` is not raised when the engine
-  closes a GUI on death, disconnect or a controller switch, so the old `refresh`
-  (which only checked frame + pad validity) could keep a panel and its entry alive
-  for a player who no longer had the pad open — and a bare `container_gui` anchor
-  would then show it beside every later chest GUI, while a rotation could force the
-  pad open on that player.
-  - `scripts/gui.lua` `refresh`: one `destroy(player)` guard now covers four stale
-    states — frame absent, entry absent (frame/entry must live and die together),
-    pad gone/invalid (the attempt-1 hardening), and `player.opened ~= data.entity`
-    (Claude's prescribed check; verified live by the 30-tick refresh passes in rows
-    3–4 and 6: entity userdata compares equal across handles in 2.1.25).
-  - `scripts/gui.lua` `update`: entries whose `game.get_player` is nil (deleted
-    players) are pruned instead of skipped forever.
-  - `scripts/pads.lua` `rotate_pad`: a stale entry is recorded as a viewer only if
-    `viewer.opened == old`, so a rotation that beats the next refresh pass can't
-    reopen a pad for a player who lost the GUI silently.
-- R81 — `scripts/gui.lua` `build`: the frame's anchor now carries
-  `names = C.PAD_NAMES` (the four `wp-long-haul-pad-*` prototypes, already collected
-  once in constants.lua), so the relative frame can only ever appear next to a
-  launch pad's GUI, never a wooden chest's.
-- R80 — verified only: Claude replaced the `role-tooltip` placeholder with final
-  text in the same review round; `locale/en/locale.cfg:66` now says hubs keep
-  *idle* drones during rebalancing for five minutes after their latest supply.
-- R76–R79 (test, for Claude): marked `— REPLY: test-file item` — tests/ is
-  read-only for the implementer (WORKFLOW); left for the test owner like R69–R73.
-- Evidence: `ftest --milestone M7a` run 1 (attempt 2): `RESULT: M7a PASSED`
-  (pass=244 fail=0 pending=0) — all 20 `[M7a]` checks green, M0–M6 unchanged, no
-  script errors or tracebacks in factorio-current.log.
-
-### M7a (2026-12-02, attempt 1)
-Pad panel display half (issue #16, part of #8). No open implementer items in
-REVIEW.md (R69–R73/R74 are M6/test-owner items; the "Test ideas — M7a" section is
-for the test owner). Files touched: `scripts/gui.lua` (new), `scripts/docking.lua`
-(`dock_now`), `scripts/flights.lua` (expose `is_powered`), `scripts/rebalancing.lua`
-(expose `is_hub`), `scripts/constants.lua` (`C.MAX_SLOTS = 4`), `control.lua`
-(require + two GUI event registrations + `gui.update()` inside the existing 30-tick
-handler), `locale/en/locale.cfg` (13 new placeholder keys under `[wp-long-haul]`).
-
-- `scripts/gui.lua` (new) — v1's `build_gui`/`refresh_gui`/`destroy_gui` display parts
-  (reference control.lua 1287-1352 + 1408-1420), without M7b's controls:
-  - `on_opened`: registered pad only — docks chest drones the same tick
-    (`docking.dock_now`, SPEC "done right away"), builds the vertical frame
-    `wp_long_haul_panel` in `player.gui.relative` anchored
-    `{gui = logistic_container_gui or container_gui, position = right}`, records
-    `storage.open[player_index]`. Other entities build nothing.
-  - `on_closed` destroys the frame; `refresh` (via the shared 30-tick pass, rule 7:
-    no second registration for interval 30) rewrites all five captions live from
-    storage: drones-count (docked/capacity), traffic (queue count/inbound), power-ok/low
-    (`flights.is_powered`, the launch gate's own predicate), network-in/out + tooltips
-    (`entity.logistic_network`), role-hub / role-outpost with `RESERVE_DRONES`
-    (`rebalancing.is_hub`). Slot buttons `wp_drone_slot_1..4` (style `slot_button`,
-    tags `{wp_drone_slot=i}`): visible count from tier (`C.TIERS[tier].slots`), 10 per
-    filled slot, empty slot `sprite=""`, `number=nil` (v1's exact choice; the test and
-    REVIEW's test-idea allow either).
-  - One hardening over v1: `refresh` destroys a panel whose pad left the map without
-    raising a close event (v1 left the frame orphaned and stale forever).
-- `scripts/docking.lua` — `docking.dock_now(data)` wraps the existing local
-  `dock_drones`; no behaviour change on the 30-tick path.
-- `scripts/flights.lua`, `scripts/rebalancing.lua` — exposed the existing local
-  `is_powered`/`is_hub` on the module tables so the panel reads the same predicates
-  the launch gate and the rebalancer use (no logic moved or changed).
-- `scripts/constants.lua` — `C.MAX_SLOTS = C.TIERS[2].slots` (4): panel always builds
-  four buttons, the tier hides the locked ones.
-- Rule 7: `on_gui_opened`/`on_gui_closed` are new event ids with one registration
-  each; the 30-tick interval keeps its single registration (the anonymous handler
-  now also calls `gui.update()`).
-- `defines.relative_gui_type.logistic_container_gui` does NOT exist in 2.1.25 (checked
-  the runtime-api defines dump: `container_gui` is what the expression resolves to).
-  The v1/SPEC `... or ...` expression is kept verbatim so 1.1-style code and future
-  versions both anchor correctly.
-- Evidence: `ftest --milestone M7a` run 1: `RESULT: M7a PASSED` (pass=244 fail=0
-  pending=0) — all 20 `[M7a]` checks green first run (frame+anchor, 5 labels + 4
-  styled tagged buttons + tier visibility, 13-drone same-tick docking + slot fill
-  10/3, traffic {1,0} + 12-of-20 + power-low + role-outpost, 30-tick refresh to
-  17/20 + 7 + power-ok + traffic cleared, tier-1 research → slot 3 visible + capacity
-  30, close destroys the frame, in-flight inbound count {0,1} at P6, hub role +
-  network-out (with tooltip) at P3, network-in (with tooltip) at P4, chest → no
-  panel, sequence finished). M0–M6 all still pass (244 = 224 + 20). No script
-  errors or tracebacks in factorio-current.log.
-- Deliberately NOT done (later milestones): the controls row (priority textfield, fill
-  switch, read-stats checkbox, stats table, slot click-to-take) = M7b; the
-  statistics signals themselves = M8; blueprint/setting-change GUI side effects = M9.
-
 ## UNSURE
 - U40 (M7b attempt 3): R97's reject branch in `on_elem_changed` no longer calls
   `sync_controls` (nothing in the pad record changed, and the other frames were pushed when
@@ -269,6 +182,7 @@ handler), `locale/en/locale.cfg` (13 new placeholder keys under `[wp-long-haul]`
   a withdrawal. I used `gui.refresh` per viewer, which also rewrites the five labels — the
   `drones-count` label is stale for them too, so this is a deliberate over-satisfy, not extra
   scope. Flagged in case the reviewer wants only the slot buttons touched.
+
 ## Resolved
 - U39 (M7b): answered by Claude after M7b — accepted. If another mod's GUI replaces the chest
   as `player.opened`, our panel isn't visible either (it's anchored to the pad's container GUI),
@@ -278,3 +192,4 @@ handler), `locale/en/locale.cfg` (13 new placeholder keys under `[wp-long-haul]`
   change; `gui.on_click` keeps the attempt-1 behaviour.
 - U38 (M7b): answered by Claude after M7b — Claude rewrote `drone-slot-tooltip` and the
   other M7b strings himself; nothing owed.
+
