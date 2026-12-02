@@ -2,8 +2,8 @@
 Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
-**Status:** idle  
-**Updated:** 2026-12-02 21:20
+**Status:** running  
+**Updated:** 2026-12-02 21:50
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -23,6 +23,19 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M9 blueprints, settings paste, polish (issu | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-02 21:50  M6: the test review's 'Later' ideas were saved to REVIEW.md
+- 2026-12-02 21:49  M6: claude reviews the new test
+- 2026-12-02 21:49  M6: test validation passed
+- 2026-12-02 21:46  M6: test-writer (codex) attempt 2
+- 2026-12-02 21:46  M6: test-writer used 1 tries - escalating to codex
+- 2026-12-02 21:46  M6: test review: CHANGES
+- 2026-12-02 21:45  M6: claude reviews the new test (final say)
+- 2026-12-02 21:45  M6: codex first pass recommends CHANGES
+- 2026-12-02 21:44  M6: codex reviews the new test (first pass)
+- 2026-12-02 21:44  M6: test validation passed
+- 2026-12-02 21:21  M6: test-writer (junior) attempt 1
+- 2026-12-02 21:21  M6: the test has no [M6] checks yet - the test-writer goes first
+- 2026-12-02 21:21  run started (M0 to M6)
 - 2026-12-02 21:20  M5c: _dev compacted for the next milestone: REVIEW + STATUS 166 KB -> 20 KB (history in _dev/archive/)
 - 2026-12-02 21:16  finished the requested range (M0 to M5c)
 - 2026-12-02 21:16  M5c: every part of #6 is approved (M5a, M5b, M5c) - closed it
@@ -90,16 +103,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 19:37  M5b: test validation passed
 - 2026-12-02 19:19  M5b: test-writer (junior) attempt 2
 - 2026-12-02 19:19  M5b: test review: CHANGES
-- 2026-12-02 19:18  M5b: claude reviews the new test (final say)
-- 2026-12-02 19:18  M5b: codex first pass recommends CHANGES
-- 2026-12-02 19:17  M5b: codex reviews the new test (first pass)
-- 2026-12-02 19:17  M5b: test validation passed
-- 2026-12-02 18:56  M5b: test-writer (junior) attempt 1
-- 2026-12-02 18:55  M5b: the test has no [M5b] checks yet - the test-writer goes first
-- 2026-12-02 18:55  run started (M0 to M5b)
-- 2026-12-02 18:50  finished the requested range (M0 to M5a)
-- 2026-12-02 18:49  M5a: VERDICT APPROVED
-- 2026-12-02 18:48  M5a: codex first pass recommends APPROVED
-- 2026-12-02 18:47  M5a: review round 2 by codex then claude
-- 2026-12-02 18:47  M5a: junior exited 0; orchestrator ftest -> RESULT: M5a PASSED
-- 2026-12-02 18:41  M5a: junior attempt 1/5 (fixing review items)

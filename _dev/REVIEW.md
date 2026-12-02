@@ -204,3 +204,7 @@ implementer items in this round.
 D4 desktop checks for M5c: none. The load modes have no GUI until M7.
 
 VERDICT: APPROVED
+
+## Test ideas for later — M6 (from the test review, not blocking; for the test owner)
+- Split row 2 back into two checks, one for the first 5 + 5 split and one for the 8 refill drones. Print the measured H2a and H2b numbers in the check text so the implementer can see which half failed.
+- Add the `t.log` of H2a's `inbound_drones` just before the refill `rebalance()`.
