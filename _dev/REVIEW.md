@@ -1054,3 +1054,64 @@ Test items (for the user; they don't block the implementer):
 D4 desktop checks for M5b: none new. Priority has no GUI until M7.
 
 VERDICT: APPROVED
+
+## Codex — 2026-12-02 — after M5c (first pass)
+
+The 21:09:28 ftest run records `RESULT: M5c PASSED` (210 passed, 0 failed,
+0 pending). I reviewed the recorded run and the test source. The row 1 and G
+delivery checks distinguish the competing load calculations in their
+single-supplier cases.
+
+The 30- and 60-tick handlers have distinct registrations in `control.lua`.
+The automatic and remote passes share the persisted round counter. Pad
+validity is checked when collecting candidates and when changing fill mode.
+Dispatch has no player dependency. Fill lives on the pad record and load
+plans are local to each pass. There is no new `on_load` code or mutable
+module state. I verified the scheduling and inventory removal APIs with
+the Factorio 2.1.25 lookup.
+
+- R62 — `scripts/dispatcher.lua`, `drone_load` and `send_one_drone`.
+  A cached spread load can exceed the payload of a later supplier. Same-surface
+  cross-force supply is allowed under R21 and research tiers are per force.
+  For example, with steel plate, a nearer tier-1 spread pad with one drone
+  sets the plan to 100 for a 200-plate shortfall. A farther unresearched spread
+  pad with stock and a drone then queues 100 despite its limit of 40.
+  `flights.queue_delivery` accepts the requested count directly. Restore
+  the current supplier's `per_drone` cap at queue time, as in v1's
+  `send_one_drone`, while retaining the once-computed spread plan.
+- R63 — `scripts/dispatcher.lua`, `drone_load`. The mixed-mode handoff
+  changes v1 behavior. v1 initializes the request's plan on the first shipment
+  in either mode and reuses it across suppliers, with the current supplier's
+  payload cap. At equal tiers with P = 100, a 200-item request served by a
+  nearer fill pad with one drone and a farther spread pad with four drones
+  takes loads of 100 and 100 in v1. Here the spread pad starts a new plan
+  and sends four loads of 25 after the fill pad sends 100. The reverse handoff
+  can also bypass an existing spread plan. The SPEC's supplier-mode wording
+  supports the new behavior, while D1 calls for v1 parity. Claude should
+  settle this before sign-off. Preserve v1's first-shipment plan unless the
+  behavior change is explicitly accepted, then pin down both handoff directions
+  in the oracle.
+- R64 (test, for Claude) — `M5c.lua`, scenario G. It changes stock within
+  one supplier at one research tier, so it cannot catch R62. Add a same-surface
+  handoff with two spread suppliers on different research tiers and one
+  requester. Force the higher-tier supplier to go first by distance and give
+  it one drone. Keep enough demand and lower-tier stock to expose the stale
+  cap. The R62 example should remove 100 and 40 from the respective suppliers
+  and queue one job at each. The v1 reference should pass this case.
+- R65 (test, for Claude) — `M5c.lua`, row 3. The queue count and total
+  stock checks accept cargo splits such as 30, 30, 15 for the 75-sulfur
+  shortfall even though the required split is 25, 25, 25. Measure individual
+  arrivals using the row 1 polling pattern. Also resolve U34 explicitly.
+  SPEC's test plan and v1 use floor, while the requirement says “never less
+  than 10%.” A minimum-bound case with P = 125 distinguishes 12 from 13.
+  If floor is intended for v1 parity, state it in the formula and assert the
+  12-item planned load in that case.
+- R66 (test, for Claude) — `M5c.lua`, row 5. Five-tick sampling bounds the
+  observed second pass to a window after T+55 through T+60. A 59-tick
+  scheduler can meet both deadlines and remain unchanged at every earlier
+  poll. Observe the first job on its actual tick, raise the request after
+  that observation, and sample every tick around the second deadline to
+  assert exactly 60 ticks between the two jobs. Verify the test and mod
+  handler ordering when placing the observations.
+
+Recommendation: CHANGES.
