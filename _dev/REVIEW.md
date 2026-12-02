@@ -366,3 +366,49 @@ D4 desktop checks (user), for issue #12:
   panel follows at once (R85).
 
 VERDICT: CHANGES (R85, R86, R87)
+
+## Codex — 2026-12-02 — after M7b (first pass)
+
+Follow-up on the current attempt 2 implementation. The 23:05:23 run recorded
+`RESULT: M7b PASSED` with 255 passed, including all 11 M7b checks. The runner's
+M7b.lua matches the repository copy. Reviewed the five input routes in
+control.lua and checked the Factorio 2.1.25 API for GUI ownership, picker values,
+and inventory insertion. Each event has one registration. The panel's mutable
+state lives in storage, with no on_load handler. Desktop behavior was reviewed
+in code.
+
+- R92 — `scripts/gui.lua`, `sync_controls` and the four settings handlers.
+  Every settings event rewrites every other viewer's priority text. For example,
+  player A clears the priority to enter a replacement, player B toggles statistics,
+  and A's field is filled with the old value before the next keystroke. A can end
+  up appending to that value and setting an unintended priority. Clearing the
+  field also triggers the same cross-viewer sync despite leaving priority unchanged.
+  Sync only the setting that actually changed. For concurrent priority edits,
+  defer replacing another viewer's in-progress text until their edit is committed
+  or the field is rebuilt.
+- R93 (nit, optional) — `scripts/gui.lua`, `on_click`. After a withdrawal,
+  only the clicking player's slots and count refresh immediately. A second viewer
+  of the same pad can still see and click a slot that the first viewer just emptied
+  until the 30-tick refresh. The live count prevents double withdrawal. Refresh
+  the slot display for all live viewers of that pad after a successful withdrawal.
+- R94 (test, for Claude) — `M7b.lua` and the D4 checks for
+  `scripts/gui.lua`'s `sync_controls`. The existing two-viewer checklist
+  exercises propagation but can pass while one player's edit is overwritten.
+  With both viewers on the same pad, clear A's priority field and leave it
+  focused. Have B toggle statistics or the fill switch. Verify A's field stays
+  empty and A can enter 7, then verify both panels show the committed priority.
+- R95 (test, for Claude) — `M7b.lua`, rows 1–4. Several assertions or their
+  diagnostic strings read type-specific GUI properties before checking the type.
+  For example, substituting a label named `wp_fill_switch` can make row 1's
+  diagnostic throw on `switch_state` instead of recording the failing check.
+  Gate property reads in both assertions and diagnostics on the expected type,
+  and report the actual type when it differs.
+- R96 (test, for Claude) — `M7b.lua` and the D4 checklist for
+  `scripts/gui.lua`'s `build` and `refresh`. Close and reopen coverage
+  does not exercise a save/load with an open panel. Save with nondefault controls,
+  including a cleared signal, and reload. Verify that the panel is usable whenever
+  the pad GUI is open and that the first input after loading still updates the
+  correct pad. If the game closes the pad GUI during load, reopen it and verify
+  the same settings and input behavior.
+
+Recommendation: CHANGES for R92.
