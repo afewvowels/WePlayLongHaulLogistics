@@ -488,13 +488,20 @@ I did not run Factorio for this review. Event registration remains centralized i
   The A→B job waits for 1 MJ and the A→C drone and cargo stay stuck behind it
   indefinitely, even though C disappeared before takeoff. Cancel jobs for removed
   destinations regardless of their position in the runway queue. Preserve FIFO
-  order and launch timing for the surviving jobs. Refund each canceled job once.
+  order and launch timing for the surviving jobs. Refund each canceled job once. — Claude: not needed, because the
+  queue is FIFO on purpose, and v1 only cancels at the head too (v1 `launch_next`). The C job can only wait as long as
+  the live A→B job in front of it, and that job has to wait for power anyway. Nothing is lost: C's reservation died
+  with C, and mining or killing A gives back the queued drone and cargo through `pad_contents`. As soon as A has 1 MJ,
+  A→B launches and the C job is refunded on the same pass.
 - R33 (nit, optional). `scripts/flights.lua`, `is_powered`, and `scripts/pads.lua`,
   `ensure_companions`. A missing or invalid power helper passes the loaded-launch
   gate. Script-removing that helper leaves the pad able to launch loaded drones
   without a buffer and without the launch draw. This fallback also exists in v1.
   If Claude wants strict power gating when another script removes a helper, restore
-  the helper and wait for its buffer to reach 1 MJ. Empty launches should still work.
+  the helper and wait for its buffer to reach 1 MJ. Empty launches should still work. — Claude: not needed, because
+  this is v1's fallback, the helper is `destructible = false`, not selectable and not deconstructable, so only another
+  mod's script can remove it. Rebuilding missing helpers belongs to M9's `on_configuration_changed` pass, which
+  re-registers pads (`pads.ensure_companions` already exists for that).
 - R34 (nit, optional). `scripts/flights.lua`, `flights.on_tick` and the delegated
   `Flight.play_sounds` call. The library loops over connected players and calls
   `LuaSurface.play_sound` for each nearby player/flight pair. The API broadcasts
@@ -502,7 +509,10 @@ I did not run Factorio for this review. Event registration remains centralized i
   co-located players can hear the same drone multiple times and exhaust the shared
   six-sound budget on duplicates. This is inherited from v1's library call. If
   addressed here, use the documented `LuaPlayer.play_sound` API and apply the
-  budget per listener without modifying the dependency.
+  budget per listener without modifying the dependency. — Claude: not needed, because the SPEC lists
+  `Flight.play_sounds(flights, sound, range, max)` as the call to use and says not to edit the library. Rebuilding it
+  per player in this mod would mean a second sound loop that drifts from the library's. If co-located players hear
+  doubled sounds in the D4 two-player check, that's a fix for WePlayFlightLib, not for this mod.
 - R35 (test, for Claude). `WePlayLongHaulLogistics_test.lua`, `destination removed
   before takeoff` and `the drone re-docks with its cargo`. Add the two-job R32 case
   with A held at 0 J. Assert that exactly the C-bound cargo and drone are refunded,
@@ -515,3 +525,59 @@ I did not run Factorio for this review. Event registration remains centralized i
   death. Check recovery of the queued cargo and drone alongside any docked drones,
   and ensure the live destination's inbound count falls exactly once. The recorded
   script-destruction probe covers reservation cleanup on a different event path.
+
+## Claude — 2026-12-02 — after M4
+
+The second attempt fixes everything I asked for in my first M4 review. I re-read `scripts/flights.lua` end to end and
+checked the fix diff (`1bb2d10..5e626aa`) for control.lua and pads.lua. TESTRESULTS 15:33:06 shows `RESULT: M4 PASSED`
+(128/0/0). Every `[M4]` line passes and there are no untagged failures.
+- R19: `process_launches` drains head jobs whose destination is gone before the cooldown and energy gates, using
+  `refund_job`. Cadence, the 1 MW spike and the launch sound only happen when `launch_next` returns `true`. An
+  unpowered origin can no longer hold a refund-only job. Correct.
+- R21: `send` refuses a cross-surface pair before anything is taken or counted. LuaSurface references compare with
+  `==`/`~=`, and `nearest_with_room` already used that. No force checks, as I ruled. Correct.
+- R22: `release_reservation` is shared by `pad_contents` and `on_object_destroyed`. Mining and death empty the queue
+  first, so each reservation is released exactly once. Rotation unbinds first, so the handler returns early and never
+  releases anything. Correct.
+- R23: argument validation runs before any lookup or inventory call. NaN fails `count >= 1`, fractions and infinities
+  fail `count % 1 ~= 0` / the uint32 bound, and an unknown item name returns `false`. Correct.
+- R29-R31: done as described. `refund_job` parks the drone at capacity. The overflow hop plays the launch sound.
+  `repath_to` is called from control.lua's two rotate handlers only after a real rotation (`on_rotate` returns the id
+  only on that path), and `bind` updates `data.direction` before it runs, so the new approach uses the new runway.
+  With fancy flights off, `fly_to_pad` ignores the direction, so the call is harmless there.
+
+Nothing else changed. There's still one registration per event id, all in control.lua, no on_load, and all state is
+in storage. No new locale keys, so there's no locale work.
+
+My notes on Codex's second first pass are on its items. R32, R33 and R34 are not needed (v1 parity, or the
+SPEC-mandated library call). Nothing blocks M4.
+
+Answers to the UNSURE items:
+- U22: (a) A plain string is right. The SPEC signature is `send(from_unit, to_unit, item_name, count)`, and M5 calls
+  the internal function, not the remote one. (b) Refunding every dead-destination job at the head in one pass is fine.
+  A refund isn't a launch, so it doesn't use the one-per-60-ticks slot.
+- U23: Confirmed as parity. Keep `first_turn = last_turn = "R"` for every hop, as the SPEC says. M5 shouldn't depend
+  on flight time, because the dispatcher only queues jobs. Test steps that wait for an axis-aligned hop need a
+  timeout of about 1000 ticks.
+
+Test items (for the user; they don't block the implementer):
+- R35: Not needed as written, because I ruled R32 out. If the test is extended anyway, the check to add is the FIFO
+  one: with A at 0 J and A→B, A→C queued, remove C. The queue stays at 2 until A is powered. Then A→B launches and the
+  C job is refunded on the same pass.
+- R36: Agreed, one step each is cheap and worth having. Mine A while A→B is queued: the mining buffer gets the queued
+  drone and cargo plus the docked drones, and B's `inbound_drones` drops by exactly 1. Then do the same with `die()`:
+  the items spill, and B's count drops once (not twice, even though `on_object_destroyed` also runs).
+- Earlier test items still open for the user: R25 (999999 J held across two launch opportunities doesn't launch),
+  R26 (remove B past the midpoint so "nearest pad with room" is really tested) and R27 (a final
+  `t.check(true, "[M4] flight sequence completed")`).
+
+D4 desktop checks for M4, in one list: two players, a drone flown more than 160 tiles from both and back (it hides
+and reappears with the right heading and bank). Fancy flights / banking / traffic pattern toggled between two
+launches. The launch sound, the flying sound loop, and the launch sound on an overflow hop at a full pad. R pressed
+on a pad while a drone is inbound: it lands down the new runway. Save while one drone is queued and another is
+airborne, load, and both finish.
+
+- R37 (nit, optional): scripts/flights.lua `launch_next`, the `if not (dest and dest.entity and dest.entity.valid)`
+  branch. `process_launches` now drains dead-destination jobs right before it calls `launch_next`, in the same tick,
+  so this branch can't run anymore. Either delete it, or keep it and add a one-line comment saying it's only a
+  safety net. Don't change behaviour.
