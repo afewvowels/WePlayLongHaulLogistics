@@ -72,3 +72,56 @@ Answers to the UNSURE items:
   (`core/lualib/util.lua:511`), so the `if` and the fallback `return` can never run. Call it directly. — DONE (M2)
 - R5 (nit, optional): data.lua, the comment above the sounds ("from Radar Probe Drone Launcher for now") is out of date,
   because the sounds are this mod's starter files. Delete it. — DONE (M2)
+
+## Claude — 2026-12-02 — after M2
+
+Most of M2 meets the spec. The placer swap passes position, force, quality and last user and makes no build smoke. Directly
+built pads get registered. Both helpers are created at the pad's position with `destructible = false`. The red and green
+script wires go through `defines.wire_origin.script`. Removal goes through `on_object_destroyed` keyed on `useful_id`, and
+rotation unbinds the old unit number first, so a rotation never counts as a removal. Mined pads fill the mining buffer and
+dead pads spill. The max-pads check covers only the three player/robot/platform build events, and the remote `pad()` /
+`pad_count()` follow the SPEC table. Only control.lua registers events (rule 7). Nothing is cached in upvalues, so the mod
+needs no `on_load`. The filters and `C.PAD_NAMES` are built the same way on every load, so they can't desync. There's no
+scope creep: the extra constants and the pre-filled M3+ storage fields are what SPEC "File layout" / "Storage" ask for.
+R4 and R5 are done.
+
+Two rotation bugs block M2. The test can't see either of them, because rotation is manual-only (D4).
+
+Locale (D3): I wrote the text for `wp-long-haul.pad-limit`.
+
+Answers to the UNSURE items:
+- U9: (a) is not right. In 2.1.25, `LuaLogisticSection.type` is `defines.logistic_section_type` (manual or game-controlled,
+  for example circuit-controlled). It is not buffer/dump/withdrawal. The real risk is the opposite one, see R6. (b) is right:
+  sections made with `add_section` are manual. Desktop check after R6/R7: place a pad and give it two request sections,
+  one of them in a named group. Wire it to a constant combinator and turn on "Set requests". Put some items in the pad and
+  damage it a little. Then press R and Shift+R. Confirm the inventory, the manual sections, the group, health, wires and
+  pad id are kept, and that no extra manual section shows up holding the circuit's values.
+- U10: Agreed. The refusal path reads correctly against the SPEC. For the manual check, set the limit to 1 and build a
+  second pad by hand and by robot.
+- U11: Fine. Remember to switch `capacity`/`payload` in `scripts/remote.lua` over to docking.lua in M3.
+- U12: Keep the LuaEntity refs. 2.x storage keeps them across save/load, and they turn invalid (not nil) when the entity is
+  gone. Keep checking `.valid` before you use one, as `count_for_force` and `get_data` already do. Don't add a rebind pass.
+
+- R6: scripts/pads.lua `read_sections` / `write_sections`. `point.sections` lists every section, including the
+  circuit-controlled one a buffer chest gets when "Set requests" is on. `read_sections` copies that section, and
+  `write_sections` puts it back with `add_section` as a manual section. So after a rotation, whatever the circuit was asking
+  for at that moment stays as a permanent manual request. `rotate_pad` then also turns `set_requests` back on, so the pad
+  ends up with two copies of those requests. Fix: in `read_sections`, skip any section where `not section.is_manual`. In
+  `write_sections`, remove only the manual sections (check `is_manual` before `remove_section`, which returns false for the
+  other kind). The restored `set_requests` brings the circuit section back by itself.
+- R7: scripts/pads.lua `pads.on_rotate`. The SPEC says to rotate only when the cursor is empty. Checking
+  `cursor_stack.valid_for_read` misses two cases where the cursor is not empty: a ghost in the cursor (pipetting a pad you
+  have no item for) and a blueprint from the library (`cursor_record`). In both cases R rotates what's in the cursor and the
+  pad underneath at the same time. Fix: replace the `cursor_stack` check with `if not player.is_cursor_empty() then return end`.
+  That method counts library items and ghosts as well.
+- R8 (nit, optional): scripts/pads.lua `pads.on_built`. Only placers are checked against the max-pads limit. A pad prototype
+  built directly by a player or robot gets registered with no limit check, so a blueprint taken from existing pads can go
+  past the limit until M9 stores pads as placers. Either apply the same check (and refund) in the `is_pad` branch for the
+  limited events, or note it so that M9 covers it.
+- R9 (nit, optional): scripts/pads.lua `read_behavior` and the `pcall` write loop in `rotate_pad`. All six keys in
+  `BEHAVIOR_KEYS` exist on `LuaLogisticContainerControlBehavior` in 2.1.25, so the `pcall`s only hide typos. Read and write
+  the keys directly. While you're there, also carry over the inherited `input_networks` / `output_networks` (nil when the
+  entity can't choose them) and the requester point's `trash_not_requested`, so the rotated pad keeps all of its circuit
+  and logistic settings.
+- R10 (nit, optional): scripts/pads.lua `refuse_pad`. When you pass `force` to `spill_item_stack`, it already marks the items
+  for deconstruction by that force, so the `order_deconstruction` loop does nothing. Remove it.
