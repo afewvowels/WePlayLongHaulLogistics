@@ -43,6 +43,9 @@ local function build(player, data)
     anchor = {
       gui = ANCHOR_GUI,
       position = defines.relative_gui_position.right,
+      -- R81: anchor only to the four pad prototypes, so even a frame that is briefly
+      -- stale (up to the next refresh pass, R75) can never show next to a wooden chest.
+      names = C.PAD_NAMES,
     },
   })
 
@@ -75,10 +78,25 @@ end
 
 function gui.refresh(player)
   local frame = player.gui.relative[GUI]
-  local data = storage.pads[storage.open[player.index] or 0]
-  if not frame then return end
+  local id = storage.open[player.index]
+  if not frame or not id then
+    -- frame and entry must live and die together (R75): a missing frame means the
+    -- engine closed the panel without our help; a missing entry means nothing owns
+    -- this frame, so drop both.
+    destroy(player)
+    return
+  end
+  local data = storage.pads[id]
   if not (data and data.entity and data.entity.valid) then
     -- the pad left the map by a route that raised no close event: drop the dead panel
+    destroy(player)
+    return
+  end
+  if player.opened ~= data.entity then
+    -- R75: on_gui_closed is NOT raised when the engine closes the GUI on death,
+    -- disconnect or a controller switch. Without this check the entry (and its frame,
+    -- which would then anchor to every later chest GUI) survives forever, and
+    -- rotate_pad would force this pad open on a player who closed it.
     destroy(player)
     return
   end
@@ -133,7 +151,12 @@ end
 function gui.update()
   for player_index in pairs(storage.open) do
     local player = game.get_player(player_index)
-    if player then gui.refresh(player) end
+    if player then
+      gui.refresh(player)
+    else
+      -- R75: a deleted player's entry would otherwise live in storage forever
+      storage.open[player_index] = nil
+    end
   end
 end
 

@@ -368,7 +368,14 @@ local function rotate_pad(data, reverse)
 
   local viewers = {}
   for player_index, id in pairs(storage.open) do
-    if id == data.id then viewers[#viewers + 1] = player_index end
+    if id == data.id then
+      -- R75: storage.open can briefly hold a stale entry (the engine closes a GUI
+      -- without raising on_gui_closed on death, disconnect or controller switch, and
+      -- a rotation can beat the next refresh pass). Reopen only for a player who
+      -- still has the old pad entity open.
+      local viewer = game.get_player(player_index)
+      if viewer and viewer.opened == old then viewers[#viewers + 1] = player_index end
+    end
   end
 
   local sections = read_sections(old)

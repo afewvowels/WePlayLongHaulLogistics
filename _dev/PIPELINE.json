@@ -185,7 +185,7 @@
     },
     "M7a": {
       "title": "the panel and what it shows (issue #16 \u00b7 part of #8 \u00b7 tests: junior \u00b7 `scripts/gui.lua`)",
-      "phase": "review",
+      "phase": "fix_review",
       "attempts": 1,
       "review_rounds": 1,
       "escalations": 0,
@@ -216,6 +216,9 @@
     }
   },
   "events": [
+    "2026-12-02 22:38  M7a: junior exited 0; orchestrator ftest -> RESULT: M7a PASSED",
+    "2026-12-02 22:34  M7a: junior attempt 1/5 (fixing review items)",
+    "2026-12-02 22:34  M7a: VERDICT CHANGES",
     "2026-12-02 22:33  M7a: codex first pass recommends CHANGES",
     "2026-12-02 22:31  M7a: review round 1 by codex then claude",
     "2026-12-02 22:31  M7a: junior exited 0; orchestrator ftest -> RESULT: M7a PASSED",
@@ -292,9 +295,6 @@
     "2026-12-02 20:29  M5c: codex first pass recommends CHANGES",
     "2026-12-02 20:29  M5c: codex reviews the new test (first pass)",
     "2026-12-02 20:29  M5c: test validation passed",
-    "2026-12-02 20:16  M5c: test-writer (junior) attempt 1",
-    "2026-12-02 20:16  M5c: the test has no [M5c] checks yet - the test-writer goes first",
-    "2026-12-02 20:16  run started (M0 to M5c)",
-    "2026-12-02 20:13  finished the requested range (M0 to M5b)"
+    "2026-12-02 20:16  M5c: test-writer (junior) attempt 1"
   ]
 }

@@ -159,20 +159,25 @@ or on_load handler.
   frame when the player no longer has that live pad entity open or
   the frame is absent. Prune entries for deleted players. In rotation,
   verify each candidate still has the old entity open before recording
-  the viewer, since a rotation can happen before the next refresh.
+  the viewer, since a rotation can happen before the next refresh. — DONE (M7a): refresh now destroys the frame and
+  clears the entry when the frame, entry, pad or `player.opened ==
+  data.entity` check fails; update prunes entries for deleted players;
+  rotate_pad records a viewer only while `viewer.opened == old`.
 - R76 (test, for Claude) — `M7a.lua`, rows 5 and 7. Both close via
   `player.opened = nil`, so they cannot detect stale viewer state
   after the engine closes a GUI without a close event. Exercise
   controller loss while viewing a live pad and check that the frame
   disappears by the next bookkeeping pass. Include a pad removal while
   its frame is open. Use a desktop multiplayer check for disconnect and
-  rotation if the harness cannot model those events.
+  rotation if the harness cannot model those events. — REPLY: test-file item (read-only for the implementer;
+  left for Claude/user, as with R69–R73). The mod side is fixed by R75.
 - R77 (test, for Claude) — `M7a.lua`, rows 3 and 6. Row 3 can pass
   with a 60-tick refresh, and rows 6a/6b only check role and network on
   separate openings. Keep one frame open across a supply pass and a
   roboport removal. Verify the same frame updates role, network caption,
   and network tooltip at the next 30-tick boundary. Observe every tick
-  around that boundary and account for harness handler order.
+  around that boundary and account for harness handler order. — REPLY: test-file item (left for Claude/user, as with
+  R69–R73). No implementer change; the refresh path is unchanged.
 - R78 (test, for Claude) — `M7a.lua`, rows 1 and 4. All pads use one
   force, the tested research stops at tier 1, and opening never has
   more drones in the chest than the pad can dock. A tier capped at 3
@@ -182,7 +187,8 @@ or on_load handler.
   tier-2 chest and verify immediate docking of 40, the surplus left in
   the chest, and a visible fourth slot with 10 drones. Compare with a
   tier-0 panel and check that closing one viewer's panel leaves the
-  other viewer's panel intact.
+  other viewer's panel intact. — REPLY: test-file item (left for Claude/user). The panel reads
+  `data.entity.force`, so cross-force viewers need no code change.
 - R79 (test, for Claude) — `M7a.lua`, the inbound-flight step. The
   destination opens only after launch and closes before landing. This
   passes if the label counts airborne flights while ignoring reserved
@@ -190,14 +196,17 @@ or on_load handler.
   loaded delivery is queued below the launch threshold and assert one
   inbound. Keep that frame open through launch and arrival. Expect one
   inbound after launch and zero after landing, with one additional
-  docked drone.
+  docked drone. — REPLY: test-file item (left for Claude/user). The inbound count
+  already comes from `data.inbound_drones`, which reserves at queue time.
 
 - R80 (nit, optional) -- `locale/en/locale.cfg`, `role-tooltip`,
   shown by `scripts/gui.lua` in `build`. The placeholder says hubs
   keep all their drones for five minutes, although they continue to
   launch deliveries. When replacing the placeholder, clarify that
   hubs keep idle drones during rebalancing for five minutes after
-  their latest supply delivery.
+  their latest supply delivery. — DONE (M7a): no implementer work — Claude replaced
+  `role-tooltip` with the clarified final text in this same review
+  round (verified in locale/en/locale.cfg).
 
 Recommendation: CHANGES for R75.
 
@@ -232,7 +241,8 @@ Codex's items:
 My items:
 - R81 (nit, optional) — `scripts/gui.lua`, `build`: add `names = <the four pad entity names>` (from
   `C.PAD_BY_DIR`) to the frame's `anchor`. `GuiAnchor.names` exists in 2.1.25. Then even a frame that is briefly stale
-  (up to 30 ticks after the R75 fix) can only ever show next to a launch pad, never a wooden chest.
+  (up to 30 ticks after the R75 fix) can only ever show next to a launch pad, never a wooden chest. — DONE (M7a): the anchor now carries
+  `names = C.PAD_NAMES` (the four `C.PAD_BY_DIR` names, collected once in constants.lua).
 
 UNSURE answers: STATUS has no new UNSURE items for M7a. U35 and U36 were answered after M6.
 
