@@ -14,7 +14,7 @@ Started: 2026-12-02
 | M4 | #5 | done (attempt 2: review fixes R19, R21-surface, R22, R23 + nits R29-R31) | `RESULT: M4 PASSED` (pass=128 fail=0 pending=0) |
 | M5a | #13 | done (attempt 2: review fixes R46, R40, R47 + R39 split; R38/R37 in attempt 1) | `RESULT: M5a PASSED` (pass=168 fail=0 pending=0) |
 | M5b | #14 | done (attempt 2: review fixes R52, R55, R57; R53/R54/R56 test items marked REPLY) | `RESULT: M5b PASSED` (pass=188 fail=0 pending=0) |
-| M5c | #15 | done (attempt 1: load modes + automatic pass + R61, run 1) | `RESULT: M5c PASSED` (pass=210 fail=0 pending=0) |
+| M5c | #15 | done (attempt 2: review fixes R62, R63; R64/R65/R66 test items marked REPLY) | `RESULT: M5c PASSED` (pass=210 fail=0 pending=0) |
 | M6 | #7 | not started | |
 | M7 | #8 | not started | |
 | M8 | #9 | not started | |
@@ -22,6 +22,31 @@ Started: 2026-12-02
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M5c (2026-12-02, attempt 2: review fixes)
+Fixed the two blocking implementer items from the M5c review (Codex first
+pass + Claude agreement; R64/R65/R66 are test-file items marked REPLY, and
+Claude's U33/U34 answers required no code change). File touched:
+`scripts/dispatcher.lua` only.
+- R62 + R63 (one block, Claude's prescribed v1 port): `drone_load` now sets
+  the request's load PLAN on its FIRST shipment whichever mode that
+  supplier is in (fill -> `per_drone`, spread -> the once-computed split
+  with the floor(P*0.1) minimum) and later suppliers REUSE it — the old
+  code returned `per_drone` uncached for fill, so a spread handoff after a
+  fill shipment re-split the request (v1-parity break under D1), and a
+  fill-after-spread handoff could bypass the plan (R63). `send_one_drone`
+  now queues `min(plan, current supplier's per_drone, shortfall left,
+  stock)` — the `per_drone` term was missing, letting a lower-tier supplier
+  fly over its own payload when a higher-tier spread supplier had set the
+  plan (R62). Comments updated to match.
+- Evidence: `ftest --milestone M5c` run 1 (this attempt): `RESULT: M5c
+  PASSED` (pass=210 fail=0 pending=0). Single-supplier scenarios are
+  behaviourally untouched by the fix (within one force `per_drone` equals
+  the plan's own cap, and fill's cached plan equals its old per-call
+  return), so rows 1-5 and G pass unchanged, as Claude predicted.
+- U33/U34: Claude answered both in the review — keep truthiness coercion in
+  `set_fill`, keep `floor` for the 10% floor ("never less than 10%" reads
+  as "never less than floor(10%)"). Moved to Resolved; no code change.
 
 ### M5c (2026-12-02, attempt 1)
 Loads and the automatic pass (issue #15). Open review items first: R61 was the
@@ -846,22 +871,16 @@ behavior and accept plain-table writes.
     dispatches triggered by traffic on ANY surface. v1 parity and rotation is still
     fair within a surface (the same round feeds all groups); flag in case a per-surface
     counter is preferred.
-33. U33 (M5c) — `set_fill(unit_number, on)` accepts ANY value and coerces it through
-    Lua truthiness (`on and true or false`), returning true for a live pad. This
-    differs from `set_priority`, which refuses non-numbers/NaN: there the SPEC pins a
-    0-255 range so nonsense is detectable, while a mode switch has only two states and
-    Lua's truthiness is the natural reading of "bool" (the SPEC remote-table row, GUI
-    in M7 always passes a boolean). Say if a strict `type(on) == "boolean"` refusal is
-    preferred; it is a one-line change.
-34. U34 (M5c) — the spread load's 10% floor is computed as `math.max(1,
-    math.floor(per_drone * 0.1))`. The SPEC says "never less than 10% of a full load
-    (at least 1 item)" without rounding direction; the M5c test's own reference
-    computations (row-1 delivery guard and plan, lines 167/295) use `floor(P * 0.1)`,
-    and floor is the interpretation that never inflates a load above the exact 10%.
-    The shipped scenarios can't tell (sulfur P=250 is a multiple of 10), but for e.g.
-    an ipd of 45 floor gives 4 vs ceil 5. Flagging the choice, not the behaviour.
 
 ## Resolved
+- (M5c) U33: Claude's ruling after M5c — KEEP the truthiness coercion in
+  `set_fill` ("a two-state mode has no nonsense value worth refusing"; the
+  M7 switch always passes a boolean). No code change.
+- (M5c) U34: Claude's ruling after M5c — KEEP `math.max(1, math.floor(per_drone * 0.1))`.
+  It is v1 parity (v1 line 1133) and the SPEC test plan's `m = floor(P / 10)`
+  uses it; "never less than 10%" reads as "never less than floor(10%)".
+  Claude will tighten the SPEC wording; R65 asks the TEST to pin this
+  (P=125 case), not the mod. No code change.
 - (M3) U11: done — `scripts/remote.lua` now takes `capacity`/`payload` from
   `scripts/docking.lua`; pads.lua itself stayed M2-scoped.
 - (M1) U1: placeholders are gone — `data.lua` was rewritten with the real M1 prototypes, which is

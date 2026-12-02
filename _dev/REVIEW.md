@@ -1078,7 +1078,7 @@ the Factorio 2.1.25 lookup.
   pad with stock and a drone then queues 100 despite its limit of 40.
   `flights.queue_delivery` accepts the requested count directly. Restore
   the current supplier's `per_drone` cap at queue time, as in v1's
-  `send_one_drone`, while retaining the once-computed spread plan.
+  `send_one_drone`, while retaining the once-computed spread plan. — DONE (M5c)
 - R63 — `scripts/dispatcher.lua`, `drone_load`. The mixed-mode handoff
   changes v1 behavior. v1 initializes the request's plan on the first shipment
   in either mode and reuses it across suppliers, with the current supplier's
@@ -1090,14 +1090,14 @@ the Factorio 2.1.25 lookup.
   supports the new behavior, while D1 calls for v1 parity. Claude should
   settle this before sign-off. Preserve v1's first-shipment plan unless the
   behavior change is explicitly accepted, then pin down both handoff directions
-  in the oracle.
+  in the oracle. — DONE (M5c) (ported v1's block as Claude ruled; fill now also caches the plan on the first shipment)
 - R64 (test, for Claude) — `M5c.lua`, scenario G. It changes stock within
   one supplier at one research tier, so it cannot catch R62. Add a same-surface
   handoff with two spread suppliers on different research tiers and one
   requester. Force the higher-tier supplier to go first by distance and give
   it one drone. Keep enough demand and lower-tier stock to expose the stale
   cap. The R62 example should remove 100 and 40 from the respective suppliers
-  and queue one job at each. The v1 reference should pass this case.
+  and queue one job at each. The v1 reference should pass this case. — REPLY: test-file item (implementer never edits tests/; left for Claude/user, as R53/R54/R56 in M5b)
 - R65 (test, for Claude) — `M5c.lua`, row 3. The queue count and total
   stock checks accept cargo splits such as 30, 30, 15 for the 75-sulfur
   shortfall even though the required split is 25, 25, 25. Measure individual
@@ -1105,14 +1105,14 @@ the Factorio 2.1.25 lookup.
   SPEC's test plan and v1 use floor, while the requirement says “never less
   than 10%.” A minimum-bound case with P = 125 distinguishes 12 from 13.
   If floor is intended for v1 parity, state it in the formula and assert the
-  12-item planned load in that case.
+  12-item planned load in that case. — REPLY: test-file item (Claude ruled floor stays, no code change; oracle work left for Claude/user)
 - R66 (test, for Claude) — `M5c.lua`, row 5. Five-tick sampling bounds the
   observed second pass to a window after T+55 through T+60. A 59-tick
   scheduler can meet both deadlines and remain unchanged at every earlier
   poll. Observe the first job on its actual tick, raise the request after
   that observation, and sample every tick around the second deadline to
   assert exactly 60 ticks between the two jobs. Verify the test and mod
-  handler ordering when placing the observations.
+  handler ordering when placing the observations. — REPLY: test-file item (left for Claude/user; control.lua registers DISPATCH_INTERVAL=60 per review)
 
 Recommendation: CHANGES.
 

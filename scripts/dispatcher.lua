@@ -220,22 +220,27 @@ local function invalidate_network(pass, supplier, need, removed, candidates)
   end
 end
 
--- M5c (SPEC issue #15): how much each drone carries depends on the SUPPLIER's
--- mode. "fill" (set_fill true) sends full drones. "spread" (the default) splits
--- the shortfall over the supplier's docked drones, but a load is never less
--- than 10% of a full load (at least 1 item):
+-- M5c (SPEC issue #15), R62/R63 (v1's send_one_drone block, ported as it
+-- stands — Claude's ruling): the load PLAN for a request is worked out ONCE, on
+-- its FIRST shipment, from whichever supplier loads that drone. A fill supplier
+-- sets the plan to a full drone; a spread supplier splits the shortfall over its
+-- docked drones with a floor of 10% of a full load (at least 1 item):
 --   load = min(items per drone, max(10% of items per drone, ceil(shortfall / docked)))
--- worked out ONCE for a request when its first drone is loaded (stored on the
--- pass-local need), so later drones of the same request keep that plan and the
--- last one simply carries the shortfall left. Each drone then carries
--- min(load, shortfall left, stock). The need tables are rebuilt every pass, so
--- the plan is recomputed with that pass's shortfall and docked count.
+-- Later suppliers in the same pass REUSE that plan (both handoff directions), so
+-- a mid-pass change of supplier never re-splits the request. The plan lives on
+-- the pass-local need, so it is recomputed with each pass's shortfall.
+-- Every drone actually sent is then min(plan, the CURRENT supplier's per_drone,
+-- shortfall left, stock): the per_drone cap (R62) keeps a lower-tier supplier
+-- from flying over its own payload when a higher-tier supplier set the plan.
 local function drone_load(need, supplier, per_drone)
-  if supplier.fill then return per_drone end
   if not need.load then
-    local docked = math.max(1, supplier.drones) -- find_supplier guarantees > 0
-    local tenth = math.max(1, math.floor(per_drone * 0.1))
-    need.load = math.min(per_drone, math.max(tenth, math.ceil(need.shortfall / docked)))
+    if supplier.fill then
+      need.load = per_drone
+    else
+      local docked = math.max(1, supplier.drones) -- find_supplier guarantees > 0
+      local tenth = math.max(1, math.floor(per_drone * 0.1))
+      need.load = math.min(per_drone, math.max(tenth, math.ceil(need.shortfall / docked)))
+    end
   end
   return need.load
 end
@@ -243,15 +248,17 @@ end
 -- Load one drone for a need, exactly like send() queues a job: cargo out of
 -- the supplier, one docked drone, the job on the supplier's runway, drone and
 -- cargo counted inbound at the requester. Returns true if a drone was sent.
--- Load size comes from the supplier's mode (drone_load above); every term is
--- capped by the shortfall left and the supplier's stock, so a load is >= 1
--- (shortfall > 0 and stock > 0 are checked by the caller and find_supplier).
+-- The plan comes from drone_load above (first shipment sets it, later
+-- suppliers reuse it); the count keeps v1's full cap chain
+-- min(plan, current supplier's per_drone, shortfall left, stock) — the
+-- per_drone term is what R62 asked back. A load is still >= 1 (shortfall > 0
+-- and stock > 0 are checked by the caller and find_supplier).
 local function send_one_drone(pass, need, candidates)
   local supplier, have = find_supplier(pass, need, candidates)
   if not supplier then return false end
 
   local per_drone = items_per_drone(need.item.name, supplier.entity.force)
-  local count = math.min(drone_load(need, supplier, per_drone), need.shortfall, have)
+  local count = math.min(drone_load(need, supplier, per_drone), per_drone, need.shortfall, have)
   local removed = flights.queue_delivery(supplier, need.data, need.item.name, need.item.quality, count)
   if removed <= 0 then
     pass.stock[supplier.id][need.key] = 0
