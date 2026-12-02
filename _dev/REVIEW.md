@@ -129,3 +129,7 @@ watch the next 300-tick pass. The spare drones should take off with the unloaded
 No player-facing text was added, so there's no locale or changelog work.
 
 VERDICT: APPROVED
+
+## Test ideas for later — M7a (from the test review, not blocking; for the test owner)
+- An implementation that shows `number = 0` instead of nil on an empty slot passes. SPEC allows either reading, so this doesn't block.
+- The upper side of the power threshold (just under 1 MJ) is still only covered by the 2 MJ case, as agreed.

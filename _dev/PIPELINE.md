@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-02 21:58
+**Updated:** 2026-12-02 22:25
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -18,11 +18,28 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M5b priorities and taking turns (issue #14 · | done | 1 | 2 | 0 | RESULT: M5b PASSED |
 | M5c loads and the automatic pass (issue #15  | done | 1 | 2 | 0 | RESULT: M5c PASSED |
 | M6 rebalancing (issue #7 · tests: junior ·  | done | 1 | 1 | 0 | RESULT: M6 PASSED |
-| M7 pad panel (issue #8 · `scripts/gui.lua`) | implement | 0 | 0 | 0 |  |
+| M7a the panel and what it shows (issue #16 · | implement | 0 | 0 | 0 |  |
+| M7b the panel's controls (issue #17 · part o | implement | 0 | 0 | 0 |  |
 | M8 circuit network (issue #9 · `scripts/cir | implement | 0 | 0 | 0 |  |
 | M9 blueprints, settings paste, polish (issu | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-02 22:25  M7a: the test review's 'Later' ideas were saved to REVIEW.md
+- 2026-12-02 22:25  M7a: claude reviews the new test
+- 2026-12-02 22:25  M7a: test validation passed
+- 2026-12-02 22:23  M7a: test-writer (codex) attempt 2
+- 2026-12-02 22:23  M7a: test-writer used 1 tries - escalating to codex
+- 2026-12-02 22:23  M7a: test review: CHANGES
+- 2026-12-02 22:21  M7a: claude reviews the new test (final say)
+- 2026-12-02 22:21  M7a: codex first pass recommends CHANGES
+- 2026-12-02 22:21  M7a: codex reviews the new test (first pass)
+- 2026-12-02 22:21  M7a: test validation passed
+- 2026-12-02 22:07  M7a: test-writer (junior) attempt 1
+- 2026-12-02 22:07  M7a: the test has no [M7a] checks yet - the test-writer goes first
+- 2026-12-02 22:07  run started (M0 to M7b)
+- 2026-12-02 22:07  new milestone(s) from SPEC.md: M7a, M7b
+- 2026-12-02 22:07  milestone(s) no longer in SPEC.md, dropped: M7
+- 2026-12-02 21:58  finished the requested range (M0 to M6)
 - 2026-12-02 21:58  M6: _dev compacted for the next milestone: REVIEW + STATUS 33 KB -> 13 KB (history in _dev/archive/)
 - 2026-12-02 21:58  M6: VERDICT APPROVED
 - 2026-12-02 21:56  M6: codex first pass recommends APPROVED
@@ -87,19 +104,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 20:10  M5b: review round 2 by codex then claude
 - 2026-12-02 20:10  M5b: junior exited 0; orchestrator ftest -> RESULT: M5b PASSED
 - 2026-12-02 20:01  M5b: junior attempt 1/5 (fixing review items)
-- 2026-12-02 20:01  M5b: VERDICT CHANGES
-- 2026-12-02 19:59  M5b: codex first pass recommends CHANGES
-- 2026-12-02 19:58  M5b: review round 1 by codex then claude
-- 2026-12-02 19:58  M5b: junior exited 0; orchestrator ftest -> RESULT: M5b PASSED
-- 2026-12-02 19:49  M5b: junior attempt 1/5
-- 2026-12-02 19:49  M5b: test approved - the implementer starts
-- 2026-12-02 19:47  M5b: claude reviews the new test
-- 2026-12-02 19:47  M5b: test validation passed
-- 2026-12-02 19:46  M5b: test-writer (codex) attempt 4
-- 2026-12-02 19:45  M5b: test-writer used 3 tries - escalating to codex
-- 2026-12-02 19:45  M5b: test review: CHANGES
-- 2026-12-02 19:44  M5b: claude reviews the new test (final say)
-- 2026-12-02 19:44  M5b: codex first pass recommends CHANGES
-- 2026-12-02 19:44  M5b: codex reviews the new test (first pass)
-- 2026-12-02 19:44  M5b: test validation passed
-- 2026-12-02 19:39  M5b: test-writer (junior) attempt 3
