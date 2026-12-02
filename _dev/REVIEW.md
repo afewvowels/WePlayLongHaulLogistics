@@ -270,3 +270,46 @@ stretch the frame too wide, and that the numbers tick over while the panel is op
 editor/spectator with a pad open, then open a wooden chest: there should be no pad panel after the R75 fix.
 
 VERDICT: CHANGES
+
+## Codex — 2026-12-02 — after M7a (first pass)
+
+Reviewed the attempt-2 tree against SPEC and DECISIONS. The newest recorded
+run (22:38:41) reports `RESULT: M7a PASSED` with 244 passed, 0 failed,
+0 pending, including all 20 M7a checks. The external M7a.lua matches the
+repository copy. I used the recorded run for this review.
+
+The current refresh checks the live pad and the player's open entity,
+prunes deleted players, and runs after docking on the existing 30-tick
+registration. Rotation checks the current viewer before replacing the
+entity and reopens it through the normal GUI event. I verified the
+Factorio 2.1.25 contracts for GUI open/close, `opened`, player lookup,
+anchor names, slot sprite and number, and logistic-network membership.
+Capacity comes from the pad's force and mutable viewer state lives in
+`storage.open`. The existing test-owner items R76–R79 still apply.
+Desktop multiplayer rotation and save/reload behavior were reviewed
+in code only.
+
+- R82 (nit, optional) — `locale/en/locale.cfg`, `role-tooltip`, displayed
+  by `scripts/gui.lua` `build`. “Every 5 minutes” gives the wrong
+  rebalancing cadence. `control.lua` registers that pass every 300
+  ticks (5 seconds at 60 UPS). Five minutes is the hub's eligibility
+  window. Remove the claimed cadence or describe rebalancing as
+  periodic. The neighboring `network-out-tooltip` also promises drones
+  bring everything requested, even if there is no eligible supplier.
+  Word it as a description of which requests drones can serve.
+- R83 (test, for Claude) — `M7a.lua`, rows 2–3. At 0.5 MJ and 2 MJ,
+  both a strict greater-than gate and several incorrect thresholds
+  would pass. With an otherwise idle pad and a valid power helper,
+  assign 999999 J and 1000000 J in separate cases and open/read the
+  panel on the same tick as each assignment so energy consumption
+  cannot move the sample across the boundary. Expect `power-low`
+  and `power-ok`, respectively.
+- R84 (test, for Claude) — `M7a.lua`, rows 3–4. Row 4 accepts a displayed
+  zero as an absent number and only checks a slot that has always
+  been empty. A refresh that never clears old slot contents passes.
+  Keep the original frame open while a previously occupied slot
+  empties (for example, start with 11 docked and queue one delivery).
+  Assert that the slot stays visible, its drone sprite clears, and
+  its number reads nil, as specified by `LuaGuiElement.number`.
+
+Recommendation: APPROVED.
