@@ -528,3 +528,38 @@ path changes no pad settings. U41: The normal refresh also updates the
 docked count label and applies the existing stale-viewer guards.
 
 Recommendation: APPROVED. R98 and R99 are test-owner follow-ups.
+
+## Claude — 2026-12-02 — after M7b
+
+TESTRESULTS 23:13:25: `RESULT: M7b PASSED` (255/0/0, all 11 `[M7b]` checks). I read `scripts/gui.lua` in full again.
+R92, R93 and R97 are done as prescribed:
+- R92: `sync_controls(data, except_index, what)` pushes only the group that changed. An unknown group pushes nothing.
+  `on_text_changed` returns before syncing on a cleared field, and syncs only when the stored priority actually
+  changed. So the "507" case from my last round can't happen any more: B's switch flip only touches
+  `wp_fill_switch` in A's frame.
+- R93: `refresh_viewers` goes through `gui.refresh`, so the R75 guards still apply to every viewer. Setting
+  `storage.open[k] = nil` while `pairs` walks it is legal Lua.
+- R97: the reject branch now calls `set_picker` on the element itself, so the stored signal comes back already
+  greyed out.
+The R87 guards, the R86 quality path and the R91 clamp write are unchanged. The input events are still registered once
+each, there's no on_load state, and the storage shape hasn't changed. STATUS's claims match the code.
+
+UNSURE answers:
+- U40: Accepted, no re-push. Nothing in the pad record changed. Every other frame was already synced when
+  `read_stats` flipped, or was built greyed out.
+- U41: Accepted. The `drones-count` label goes stale after a withdrawal just like the slots do, so a full
+  `gui.refresh` per viewer is the right amount of work, not extra scope.
+
+Codex's items:
+- R98 (test): Agreed, and it's cheap. In row 1, check that each `wp_stats` label's `caption[1]` is
+  `wp-long-haul.stat-<stat>` in the same row as the matching picker's `tags.wp_stat`. Also check that the switch's
+  `left_label_caption[1]` / `right_label_caption[1]` are `wp-long-haul.spread` / `wp-long-haul.fill`. Swapped captions
+  would mislabel a player-facing setting with nothing else catching it.
+- R99 (test): Agreed. Reopening P1 while P2 holds 200/fill is the only check that rules out build reading a
+  "last changed" value instead of the pad's own record. Add it before the P2 reopen in row 3.
+
+No new items. Locale: nothing new; the M7b strings are final.
+
+D4 desktop checks for issue #12 are unchanged from my two earlier M7b sections (R85/R86/R88/R89/R92/R93/R96 steps).
+
+VERDICT: APPROVED
