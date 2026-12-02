@@ -1,0 +1,137 @@
+{
+  "mod": "WePlayLongHaulLogistics",
+  "started": "2026-12-02 13:55",
+  "status": "running",
+  "note": "",
+  "order": [
+    "M0",
+    "M1",
+    "M2",
+    "M3",
+    "M4",
+    "M5",
+    "M6",
+    "M7",
+    "M8",
+    "M9"
+  ],
+  "milestones": {
+    "M0": {
+      "title": "skeleton that loads (issue #1 \u00b7 `info.json, settings.lua, control.lua`)",
+      "phase": "implement",
+      "attempts": 1,
+      "review_rounds": 0,
+      "escalations": 0,
+      "last_ftest": "RESULT: M0 PASSED",
+      "base_commit": "ae6022b244ef4393cc5dd24cf02519d207731ca5",
+      "lane_notes": [],
+      "verdict_misses": 0,
+      "gh_started": true,
+      "agent_errors": 0
+    },
+    "M1": {
+      "title": "prototypes (issue #2 \u00b7 `data.lua, prototypes/`)",
+      "phase": "implement",
+      "attempts": 0,
+      "review_rounds": 0,
+      "escalations": 0,
+      "last_ftest": "",
+      "base_commit": "",
+      "lane_notes": [],
+      "verdict_misses": 0
+    },
+    "M2": {
+      "title": "building, removing, rotating (issue #3 \u00b7 `scripts/pads.lua`)",
+      "phase": "implement",
+      "attempts": 0,
+      "review_rounds": 0,
+      "escalations": 0,
+      "last_ftest": "",
+      "base_commit": "",
+      "lane_notes": [],
+      "verdict_misses": 0
+    },
+    "M3": {
+      "title": "drone slots and research tiers (issue #4 \u00b7 `scripts/docking.lua`)",
+      "phase": "implement",
+      "attempts": 0,
+      "review_rounds": 0,
+      "escalations": 0,
+      "last_ftest": "",
+      "base_commit": "",
+      "lane_notes": [],
+      "verdict_misses": 0
+    },
+    "M4": {
+      "title": "flights (issue #5 \u00b7 `scripts/flights.lua`)",
+      "phase": "implement",
+      "attempts": 0,
+      "review_rounds": 0,
+      "escalations": 0,
+      "last_ftest": "",
+      "base_commit": "",
+      "lane_notes": [],
+      "verdict_misses": 0
+    },
+    "M5": {
+      "title": "dispatcher (issue #6 \u00b7 `scripts/dispatcher.lua`)",
+      "phase": "implement",
+      "attempts": 0,
+      "review_rounds": 0,
+      "escalations": 0,
+      "last_ftest": "",
+      "base_commit": "",
+      "lane_notes": [],
+      "verdict_misses": 0
+    },
+    "M6": {
+      "title": "rebalancing (issue #7 \u00b7 `scripts/rebalancing.lua`)",
+      "phase": "implement",
+      "attempts": 0,
+      "review_rounds": 0,
+      "escalations": 0,
+      "last_ftest": "",
+      "base_commit": "",
+      "lane_notes": [],
+      "verdict_misses": 0
+    },
+    "M7": {
+      "title": "pad panel (issue #8 \u00b7 `scripts/gui.lua`)",
+      "phase": "implement",
+      "attempts": 0,
+      "review_rounds": 0,
+      "escalations": 0,
+      "last_ftest": "",
+      "base_commit": "",
+      "lane_notes": [],
+      "verdict_misses": 0
+    },
+    "M8": {
+      "title": "circuit network (issue #9 \u00b7 `scripts/circuits.lua`)",
+      "phase": "implement",
+      "attempts": 0,
+      "review_rounds": 0,
+      "escalations": 0,
+      "last_ftest": "",
+      "base_commit": "",
+      "lane_notes": [],
+      "verdict_misses": 0
+    },
+    "M9": {
+      "title": "blueprints, settings paste, polish (issue #10 \u00b7 `scripts/blueprints.lua`)",
+      "phase": "implement",
+      "attempts": 0,
+      "review_rounds": 0,
+      "escalations": 0,
+      "last_ftest": "",
+      "base_commit": "",
+      "lane_notes": [],
+      "verdict_misses": 0
+    }
+  },
+  "events": [
+    "2026-12-02 14:03  M0: junior exited 0; orchestrator ftest -> RESULT: M0 PASSED",
+    "2026-12-02 13:55  M0: junior attempt 1/5",
+    "2026-12-02 13:55  run started (M0 to M3)"
+  ]
+}

@@ -1,0 +1,26 @@
+# PIPELINE.md
+Written by the orchestrator. Don't edit by hand.
+
+**Mod:** WePlayLongHaulLogistics  
+**Status:** running  
+**Updated:** 2026-12-02 14:03
+
+To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
+
+| Milestone | Phase | Attempts | Review rounds | Escalations | Last ftest |
+|---|---|---|---|---|---|
+| M0 skeleton that loads (issue #1 · `info.js | implement | 1 | 0 | 0 | RESULT: M0 PASSED |
+| M1 prototypes (issue #2 · `data.lua, protot | implement | 0 | 0 | 0 |  |
+| M2 building, removing, rotating (issue #3 · | implement | 0 | 0 | 0 |  |
+| M3 drone slots and research tiers (issue #4 | implement | 0 | 0 | 0 |  |
+| M4 flights (issue #5 · `scripts/flights.lua | implement | 0 | 0 | 0 |  |
+| M5 dispatcher (issue #6 · `scripts/dispatch | implement | 0 | 0 | 0 |  |
+| M6 rebalancing (issue #7 · `scripts/rebalan | implement | 0 | 0 | 0 |  |
+| M7 pad panel (issue #8 · `scripts/gui.lua`) | implement | 0 | 0 | 0 |  |
+| M8 circuit network (issue #9 · `scripts/cir | implement | 0 | 0 | 0 |  |
+| M9 blueprints, settings paste, polish (issu | implement | 0 | 0 | 0 |  |
+
+## Events (newest first)
+- 2026-12-02 14:03  M0: junior exited 0; orchestrator ftest -> RESULT: M0 PASSED
+- 2026-12-02 13:55  M0: junior attempt 1/5
+- 2026-12-02 13:55  run started (M0 to M3)
