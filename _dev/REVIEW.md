@@ -952,3 +952,50 @@ Test items (for the user; they don't block the implementer):
   `storage`, and review covers that. I wouldn't build harness support just for this.
 
 D4 desktop checks for M5b: none new. Priority has no GUI until M7.
+
+## Codex — 2026-12-02 — after M5b (first pass)
+
+Reviewed the fixes against SPEC, DECISIONS and the v1 dispatcher. The 20:10:42
+log records `RESULT: M5b PASSED` (188 passed, 0 failed, 0 pending). I reviewed
+the recorded run and the test source without rerunning Factorio.
+
+The pass counter is persisted in `storage`, advances on every call and sets
+the initial pad and request positions in their sorted lists. The within-pass
+request cursor is local to the pass. Dispatch and the priority setter check
+entity validity before using the entity. Dispatch has no player dependency.
+Same-surface cross-force service follows R21 and uses the supplier's force for
+payload. M5b adds no event handlers or `on_load` code. The shared cargo key
+preserves reservation accounting. I found no blocking implementation issue.
+R53 and R54 remain open for the test owner.
+
+- R58 (test, for Claude) — `M5b.lua`, S2/S6/S7, and
+  `scripts/dispatcher.lua`, `serve_group` and `dispatch`. The assertions
+  do not require service to continue past an unsupplyable request. In S6 both
+  requests can ship, and in S7 a higher priority is already covered when the
+  next lower priority gets a drone. Add a high-priority pad with one unavailable
+  item and one available item, plus a low-priority pad requesting the same
+  available item. With both available shortfalls sized at one full load and
+  two drones ready, assert in one pass that each pad receives a drone and no
+  supplier ships the unavailable item. Run with the unavailable request first
+  in the high pad's scan, or exercise both initial offsets. This catches both
+  wasting a pad's turn on a failed request and blocking lower priorities on
+  an unfillable higher-priority shortfall.
+- R59 (test, for Claude) — `M5b.lua`, S1 and S7, and
+  `scripts/dispatcher.lua`, `set_priority` and `dispatch`. S1 changes
+  the reported value on a pad with no demand. The dispatch scenarios set all
+  priorities before the first contested pass. A dispatcher that caches a pad's
+  priority on its first active pass would still pass. Give two pads persistent
+  shortfalls for the same item and one full load per pass from a shared supplier.
+  After the higher-priority pad takes the first load, swap their priorities
+  without editing either request, then restock and assert that the newly
+  higher-priority pad gets the next load.
+- R60 (test, for Claude) — `M5b.lua`, S5/S6b, and
+  `scripts/dispatcher.lua`, `dispatch`. Both observed passes ship cargo,
+  so a counter that advances only on productive passes also passes. Add a
+  variant of S5 with one extra explicit dispatch after levelling the shortfalls
+  and before restocking the supplier. Check that the intervening pass changes no
+  queue or inbound counts. Keep both pads in the same two-member priority group
+  and run all three passes in one tick. Two advances bring the original starter
+  back for the restocked pass, as required by the per-pass rotation in R52.
+
+Recommendation: APPROVED.
