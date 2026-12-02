@@ -205,9 +205,9 @@
     },
     "M7b": {
       "title": "the panel's controls (issue #17 \u00b7 part of #8 \u00b7 tests: junior \u00b7 `scripts/gui.lua`)",
-      "phase": "implement",
+      "phase": "review",
       "attempts": 1,
-      "review_rounds": 0,
+      "review_rounds": 1,
       "escalations": 0,
       "last_ftest": "RESULT: M7b PASSED",
       "base_commit": "7c5c649a5671106d4a98b8156741d40af6803336",
@@ -225,6 +225,8 @@
     }
   },
   "events": [
+    "2026-12-02 22:58  M7b: codex first pass recommends CHANGES",
+    "2026-12-02 22:57  M7b: review round 1 by codex then claude",
     "2026-12-02 22:57  M7b: junior exited 0; orchestrator ftest -> RESULT: M7b PASSED",
     "2026-12-02 22:49  M7b: junior attempt 1/5",
     "2026-12-02 22:49  M7b: test approved - the implementer starts",
@@ -302,8 +304,6 @@
     "2026-12-02 21:09  M5c: junior exited 0; orchestrator ftest -> RESULT: M5c PASSED",
     "2026-12-02 20:56  M5c: junior attempt 1/5",
     "2026-12-02 20:56  M5c: test approved - the implementer starts",
-    "2026-12-02 20:55  M5c: claude reviews the new test",
-    "2026-12-02 20:54  M5c: test validation passed",
-    "2026-12-02 20:53  M5c: test-writer (codex) attempt 4"
+    "2026-12-02 20:55  M5c: claude reviews the new test"
   ]
 }

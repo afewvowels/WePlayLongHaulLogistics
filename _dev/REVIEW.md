@@ -229,3 +229,71 @@ VERDICT: APPROVED
 
 ## Test ideas for later — M7b (from the test review, not blocking; for the test owner)
 - Check that the M7b controls sit below `drone_slots`, as SPEC says ("Added to the M7a frame, below the slots"). Right now `find_el` would accept them anywhere in the frame.
+
+## Codex — 2026-12-02 — after M7b (first pass)
+
+The newest recorded run (22:57:15) reports `RESULT: M7b PASSED` with
+255 passed, 0 failed and 0 pending, including all 11 M7b checks. The
+external M7b.lua matches the repository copy. I used the recorded run
+and reviewed desktop input paths in code.
+
+The slot withdrawal follows SPEC's explicit wording for U37. With
+13 docked, slot 2 offers three and an empty slot offers zero. The
+handler deducts the count Factorio actually inserts. All five input
+events have one registration each in control.lua. Mutable pad and
+viewer state lives in storage, with no on_load handler or mutable
+module cache.
+
+- R85 — `scripts/gui.lua`, `refresh` and the four setting handlers.
+  Two players can have the same pad open. If one turns statistics off,
+  only that player's checkbox and pickers change. The other player
+  still sees enabled pickers and can change the pad's signal while
+  statistics are off. The switch, priority and signal values can also
+  stay stale in the other frame until reopened. Synchronize changed
+  controls for live viewers of the same pad, preserving priority text
+  while the editing player is still typing. Reject picker writes while
+  the pad's stored read_stats is false. The disabled state is an
+  explicit M7b requirement even though v1 shares this viewer issue.
+- R86 — `scripts/gui.lua`, `on_elem_changed` and `build`. Factorio
+  2.1.25 returns a SignalID from a signal picker's elem_value. SignalID
+  includes optional quality and defaults to normal when quality is
+  omitted. Both paths reconstruct only type and name, so a non-normal
+  item signal loses its selected quality in storage and reopens as
+  normal. Preserve the full SignalID on both paths, retaining nil when
+  cleared. The same truncation exists in v1, but M7b requires the
+  picker to show the signal the player selected.
+- R87 — `scripts/gui.lua`, `open_data` and the five input handlers.
+  A matching name or tag plus storage.open is enough to mutate a pad.
+  A different mod's GUI can use the same name or tag while the pad
+  panel is open, and storage.open can outlive the live GUI until
+  bookkeeping. The handlers dereference the element before checking
+  validity. Use one shared guard before reading control properties.
+  Confirm the element is valid and belongs to the player's current
+  panel, and confirm the player still has the live pad entity open.
+  This also prevents a stale slot click from withdrawing drones
+  against an invalid pad record before its destruction event is handled.
+- R88 (test, for Claude) — `M7b.lua`, row 1 and the close/reopen
+  sequence. A build that always checks read-stats and always fills
+  the pickers with defaults passes. Record a D4 desktop check that
+  selects a non-normal item signal and clears another picker, disables
+  statistics, then closes and reopens the pad. Expect the checkbox off,
+  all pickers disabled, and the chosen signal including quality and
+  the cleared value retained. Reenable and verify the values are
+  unchanged. Repeat the enable/disable step with two viewers of the
+  same pad and verify both frames reflect the change.
+- R89 (test, for Claude) — `M7b.lua`, desktop coverage for
+  `scripts/gui.lua` `on_click`. The full-slot check passes even if a
+  click always withdraws up to 10 from the total. Start with 13
+  docked, click slot 2 and verify three are added and slot 2 clears.
+  Click that empty slot again and expect no change. Repeat a withdrawal
+  with inventory room for only part of the requested stack and then
+  with no room, checking that docked drones decrease by exactly the
+  inserted amount. Keep a different pad open for a second viewer and
+  verify its count is unaffected.
+- R90 (nit, optional) — `locale/en/locale.cfg`, `spread-tooltip`
+  shown by `scripts/gui.lua` `build`. “Split each request across the
+  pad's drones” can read as a setting for the pad receiving the
+  request. Clarify that Spread divides outgoing deliveries across
+  drones docked at this supplying pad. Claude owns the final wording.
+
+Recommendation: CHANGES for R85–R87.
