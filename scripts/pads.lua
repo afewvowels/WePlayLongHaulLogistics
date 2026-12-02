@@ -203,6 +203,22 @@ end
 
 -- Removing -----------------------------------------------------------------------------
 
+-- Undo one queued job's destination-side reservation (send() counts the drone and the
+-- cargo inbound at the destination when the job is queued, R24). Mining and death go
+-- through pad_contents, which empties the queue here, so on_object_destroyed only sees
+-- still-queued jobs when the pad left the map another way (script destroy) — each
+-- reservation is then released exactly once. A phantom inbound count would otherwise
+-- steal real slots from flights.lua's nearest_with_room (R22).
+local function release_reservation(job)
+  local dest = storage.pads[job.dest_id]
+  if not dest then return end
+  dest.inbound_drones = dest.inbound_drones - 1
+  if job.cargo then
+    local key = job.cargo.name .. "/" .. (job.cargo.quality or "normal")
+    dest.inbound[key] = (dest.inbound[key] or 0) - job.cargo.count
+  end
+end
+
 -- Docked drones plus drones still waiting on the runway (with their cargo), and the
 -- destination inbound counts reversed. (Drones and queues fill up from M3/M4; before
 -- that this is simply empty.)
@@ -212,14 +228,7 @@ local function pad_contents(data)
   if drones > 0 then stacks[#stacks + 1] = { name = C.DRONE, count = drones } end
   for _, job in pairs(data.queue or {}) do
     if job.cargo then stacks[#stacks + 1] = job.cargo end
-    local dest = storage.pads[job.dest_id]
-    if dest then
-      dest.inbound_drones = dest.inbound_drones - 1
-      if job.cargo then
-        local key = job.cargo.name .. "/" .. (job.cargo.quality or "normal")
-        dest.inbound[key] = (dest.inbound[key] or 0) - job.cargo.count
-      end
-    end
+    release_reservation(job)
   end
   data.drones, data.queue = 0, {}
   storage.launching[data.id] = nil
@@ -252,7 +261,13 @@ function pads.on_object_destroyed(event)
   if not id then return end -- rotating unbinds first, so this only fires for real removals
   storage.by_unit[event.useful_id] = nil
   local data = storage.pads[id]
-  if data then pads.destroy_companions(data) end
+  if data then
+    -- R22: a pad removed by script.destroy() never passes through on_mined/on_died, so
+    -- whatever is still queued here has left reservations on live destination pads.
+    -- (pad_contents already cleared them on mining/death, which emptied the queue.)
+    for _, job in pairs(data.queue or {}) do release_reservation(job) end
+    pads.destroy_companions(data)
+  end
   storage.pads[id] = nil
   storage.launching[id] = nil
 end
@@ -423,6 +438,7 @@ function pads.on_rotate(event, reverse)
   -- marked pad would silently drop the order and redirect its robots.
   if data and selected.force == player.force and not selected.to_be_deconstructed() then
     rotate_pad(data, reverse)
+    return data.id -- control.lua re-plans inbound flights after the new direction (R31)
   end
 end
 

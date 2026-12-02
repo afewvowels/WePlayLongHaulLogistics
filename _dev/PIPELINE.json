@@ -70,7 +70,7 @@
     },
     "M4": {
       "title": "flights (issue #5 \u00b7 `scripts/flights.lua`)",
-      "phase": "review",
+      "phase": "fix_review",
       "attempts": 1,
       "review_rounds": 1,
       "escalations": 0,
@@ -138,6 +138,9 @@
     }
   },
   "events": [
+    "2026-12-02 15:33  M4: junior exited 0; orchestrator ftest -> RESULT: M4 PASSED",
+    "2026-12-02 15:16  M4: junior attempt 1/5 (fixing review items)",
+    "2026-12-02 15:16  M4: VERDICT CHANGES",
     "2026-12-02 15:13  M4: codex first pass recommends CHANGES",
     "2026-12-02 15:11  M4: review round 1 by codex then claude",
     "2026-12-02 15:11  M4: junior exited 0; orchestrator ftest -> RESULT: M4 PASSED",

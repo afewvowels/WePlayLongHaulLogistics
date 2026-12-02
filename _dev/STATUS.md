@@ -11,7 +11,7 @@ Started: 2026-12-02
 | M1 | #2 | done (attempt 1, run 1) | `RESULT: M1 PASSED` (pass=77 fail=0 pending=21) |
 | M2 | #3 | done (attempt 2: review fixes R6–R10, run 1) | `RESULT: M2 PASSED` (pass=92 fail=0 pending=11) |
 | M3 | #4 | done (attempt 2: review fixes R13–R15, run 1) | `RESULT: M3 PASSED` (pass=103 fail=0 pending=0) |
-| M4 | #5 | done (attempt 1, run 1) | `RESULT: M4 PASSED` (pass=128 fail=0 pending=0) |
+| M4 | #5 | done (attempt 2: review fixes R19, R21-surface, R22, R23 + nits R29-R31) | `RESULT: M4 PASSED` (pass=128 fail=0 pending=0) |
 | M5 | #6 | not started | |
 | M6 | #7 | not started | |
 | M7 | #8 | not started | |
@@ -20,6 +20,62 @@ Started: 2026-12-02
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M4 review 1 fixes (2026-12-02, attempt 2)
+Fixed the four items Claude's after-M4 review said the implementer must fix — R19,
+R21 (surface half), R22, R23 — plus the three optional nits R29, R30, R31. R20, R24,
+R28 untouched per Claude's own notes (v1 parity / static memo); marked `— REPLY`. R25,
+R26, R27 are test-file items (WORKFLOW: tests read-only for the implementer); marked
+`— REPLY` with notes. Files touched: `scripts/flights.lua`, `scripts/pads.lua`,
+`control.lua`, `_dev/REVIEW.md`, this file. No locale, constants, data or settings
+change. Test file untouched.
+- R19 (`flights.lua`): extracted `refund_job(data, job)` and `job_dest_alive(job)`.
+  `process_launches` now drains dead-destination head jobs BEFORE the cooldown and
+  energy gates, so an unpowered origin can never be stuck holding a refund-only job;
+  `launch_next` returns whether a flight actually started, and the cadence, the 1 MW
+  spike and the launch sound are applied only on `true` (sound moved inside
+  `launch_next`, on the same condition). Refunds no longer draw a spike or consume the
+  pad's one-per-60-ticks slot.
+- R21 (`flights.send`): returns false when `origin.entity.surface ~= dest.entity.surface`,
+  before anything is taken or counted. No force checks added — v1 is force-blind on
+  purpose, per Claude's ruling on the item.
+- R22 (`pads.lua`): extracted `release_reservation(job)` out of `pad_contents` and
+  called it from `on_object_destroyed` over whatever is still queued when a pad leaves
+  the map by script `destroy()` (mining/death already cleared the queue there, so each
+  reservation is released exactly once). A phantom inbound count can no longer steal
+  `nearest_with_room` slots.
+- R23 (`flights.send`): validates before touching anything — `item_name` must be a
+  string naming a `prototypes.item` entry; `count` must be a number with `>= 1` (NaN
+  fails), `% 1 == 0` (rejects fractions/NaN/inf arithmetic) and `<= 0xFFFFFFFF`
+  (uint32). Same bare name for count and remove (both normal quality).
+- R29: `refund_job` checks `data.drones < docking.capacity_for(force)`; at capacity it
+  inserts the drone item into the chest and spills only if the insert takes 0, the
+  same park-or-spill pattern as `arrive`.
+- R30: the overflow-return hop in `arrive` plays the launch sound (exact call from the
+  item text); still unqueued and unpowered, per the R20 ruling.
+- R31: `flights.repath_to(pad_id)` re-runs `Flight.fly_to_pad` (no `from_pad`, like a
+  reroute, settings read fresh) for airborne flights bound to that pad;
+  `pads.on_rotate` returns the rotated pad's id and control.lua's two rotate
+  registrations call `flights.repath_to(id)` after it (rule 7 keeps all registration
+  in control.lua). Rotation stays a D4 manual path — see the desktop-check note below.
+- Evidence: throwaway probe (scratch `m4fix_probe.lua`, run to 50/50 PASS, then
+  deleted) exercised in-engine: R19 unpowered cancellation (queue drained at 0 J,
+  cargo+drone refunded, power use stayed 500 kW, next send launched on the following
+  tick), R29 refund parking the drone at 20/20 capacity, R21 both cross-surface
+  directions refused with inventories untouched (real second surface via
+  `game.create_surface`), R23 all eight malformed sends false, R22 script-removing a
+  queued unpowered origin dropped the destination's inbound 1 -> 0 and a later airborne
+  reroute used the freed pad. Probe also surfaced a timing fact worth knowing (U23).
+- `ftest --milestone M4` with the fixes: run 1 `RESULT: M4 PASSED` (pass=128 fail=0
+  pending=0); after the probe round-trip (instrumentation added and fully removed),
+  final re-run: `RESULT: M4 PASSED` (pass=128 fail=0 pending=0). No error/warning
+  lines in factorio-current.log.
+- D4 desktop check additions for this round: (1) R31 — fly a drone to a pad, press R
+  while it is inbound; it should land down the NEW runway (and with fancy flights off,
+  just on top of the pad). (2) The existing M4 checks (culling past 160 tiles, sound,
+  settings between launches) are unchanged by these fixes; the new launch sound on the
+  overflow-return hop (R30) is best heard by landing a drone at a full pad with another
+  pad nearby.
 
 ### M4 (2026-12-02, attempt 1)
 Open review items first: R16 (`on_configuration_changed` in control.lua is now one
@@ -444,6 +500,20 @@ behavior and accept plain-table writes.
     field (normal), and docked drones stay a flat count, so a mixed-quality world would
     fly normal drones/cargo regardless of what was taken. Base-only tests; revisit when
     M5's dispatcher reads real inventory stacks.
+22. U22 (M4 review) — two small judgement calls in the review fixes: (a) R23 validation
+    accepts only a plain string `item_name` (the SPEC remote signature); a
+    `LuaItemPrototype` or a `{name=..., quality=...}` table returns false — say if the
+    remote should take those too; (b) R19's cancellation drain loops, so a pad holding
+    several jobs to the same vanished destination refunds them all in one pass instead
+    of one per 60 ticks — nothing in the SPEC says either way, and the official test
+    only queues one.
+23. U23 (M4 review, for M5 timing) — probe observation, not a bug: with the traffic
+    pattern on (first_turn = last_turn = "R"), a destination pad lying straight ahead
+    of the origin's runway axis gets a ~330-tile looping path (~850 flight ticks),
+    vs ~470 ticks for the perpendicular geometry the official test uses. Same library
+    and constraints as v1, so it is parity behaviour, but M5's dispatcher throughput
+    maths and any new test steps should budget ~900+ ticks per hop. Confirm parity is
+    intended (or that M5 may want to relax `first_turn` for same-axis hops).
 
 ## Resolved
 - (M3) U11: done — `scripts/remote.lua` now takes `capacity`/`payload` from

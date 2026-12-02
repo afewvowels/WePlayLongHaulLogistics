@@ -195,29 +195,50 @@ local function spill(surface, position, stack)
   surface.spill_item_stack({ position = position, stack = stack, enable_looted = true })
 end
 
+-- true while a queued job's destination pad is still on the map.
+local function job_dest_alive(job)
+  local dest = storage.pads[job.dest_id]
+  return dest ~= nil and dest.entity ~= nil and dest.entity.valid
+end
+
+-- Destination vanished before takeoff: unload and re-dock. No launch effects.
+-- R29: between send() and the cancellation, docking.update may have refilled the
+-- freed slot from the inventory, so only raise the docked count while there is room —
+-- otherwise park the drone item in the chest (spill it if that fails), like arrive.
+local function refund_job(data, job)
+  local pad = data.entity
+  local inv = pad.get_inventory(defines.inventory.chest)
+  if data.drones < docking.capacity_for(pad.force) then
+    data.drones = data.drones + 1
+  elseif inv.insert({ name = DRONE, count = 1 }) == 0 then
+    spill(pad.surface, pad.position, { name = DRONE, count = 1 })
+  end
+  if job.cargo then
+    local inserted = inv.insert(job.cargo)
+    if inserted < job.cargo.count then
+      spill(pad.surface, pad.position,
+        { name = job.cargo.name, quality = job.cargo.quality, count = job.cargo.count - inserted })
+    end
+  end
+end
+
+-- Takes off the head of the queue. Returns true only when a flight actually started;
+-- a destination that vanished in the meantime is refunded instead and returns false.
 local function launch_next(data)
   local job = table.remove(data.queue, 1)
-  if not job then return end
+  if not job then return false end
   local dest = storage.pads[job.dest_id]
-  local pad = data.entity
-
-  if not (dest and dest.entity.valid) then
-    -- Destination vanished before takeoff: unload and re-dock.
-    data.drones = data.drones + 1
-    if job.cargo then
-      local inserted = pad.get_inventory(defines.inventory.chest).insert(job.cargo)
-      if inserted < job.cargo.count then
-        spill(pad.surface, pad.position,
-          { name = job.cargo.name, quality = job.cargo.quality, count = job.cargo.count - inserted })
-      end
-    end
-    return
+  if not (dest and dest.entity and dest.entity.valid) then
+    refund_job(data, job)
+    return false
   end
 
   -- launch_flight counts the drone inbound; it was pre-counted when queued.
   dest.inbound_drones = dest.inbound_drones - 1
   launch_flight(data, dest, job.cargo, job.kind)
+  local pad = data.entity
   pad.surface.play_sound({ path = C.SOUND_LAUNCH, position = pad.position })
+  return true
 end
 
 -- One launch per pad per LAUNCH_DELAY ticks; loaded launches wait for power.
@@ -226,16 +247,29 @@ local function process_launches(tick)
     local data = storage.pads[id]
     if not (data and data.entity and data.entity.valid) then
       storage.launching[id] = nil
-    elseif tick >= (data.next_launch_tick or 0) then
-      local job = data.queue[1]
-      local needs_power = job and job.cargo ~= nil
-      if not needs_power or is_powered(data) then
-        launch_next(data)
-        data.next_launch_tick = tick + C.LAUNCH_DELAY
-        -- Draw 1 MW for the second this launch takes (bookkeeping drops it back).
-        if data.power and data.power.valid then
-          data.power.power_usage = C.POWER_LAUNCH
-          data.spike_until = tick + C.LAUNCH_DELAY
+    else
+      -- R19: a job whose destination is gone is cancelled at once, BEFORE the cooldown
+      -- and energy gates and with no launch effects: an unpowered origin must never be
+      -- stuck holding a refund-only job on its runway (drone, cargo and queue blocked
+      -- forever behind the 1 MJ gate), and cancelling must not draw a 1 MW spike or
+      -- consume the pad's launch cadence.
+      while data.queue[1] and not job_dest_alive(data.queue[1]) do
+        refund_job(data, table.remove(data.queue, 1))
+      end
+      if data.queue[1] and tick >= (data.next_launch_tick or 0) then
+        local job = data.queue[1]
+        local needs_power = job.cargo ~= nil
+        if not needs_power or is_powered(data) then
+          -- Launch effects (cadence + 1 MW spike) only when a flight starts.
+          -- The launch sound is launch_next's, on the same condition.
+          if launch_next(data) then
+            data.next_launch_tick = tick + C.LAUNCH_DELAY
+            -- Draw 1 MW for the second this launch takes (bookkeeping drops it back).
+            if data.power and data.power.valid then
+              data.power.power_usage = C.POWER_LAUNCH
+              data.spike_until = tick + C.LAUNCH_DELAY
+            end
+          end
         end
       end
       if #data.queue == 0 then storage.launching[id] = nil end
@@ -264,8 +298,10 @@ local function arrive(f, dest)
   else
     local home = nearest_with_room(f.surface, f.to, dest.id)
     if home then
-      -- Send it empty to the nearest pad with room (no power gate, no sound: v1).
+      -- Send it empty to the nearest pad with room (no power gate, unqueued: v1,
+      -- R20/R30). R30: a launch plays the launch sound, so this hop does too.
       launch_flight(dest, home, nil, "return")
+      dest.entity.surface.play_sound({ path = C.SOUND_LAUNCH, position = dest.entity.position })
     else
       -- Nowhere to go: park it in the pad's inventory (it docks once a slot frees
       -- up), or drop it next to the pad if the inventory is full too.
@@ -301,6 +337,25 @@ local function reroute(f)
     last_turn = c.traffic and TRAFFIC_TURN or nil,
   })
   if f.r_map and f.r_map.valid then f.r_map.color = C.COLOR.reroute end
+end
+
+-- R31: a pad rotated while drones are inbound had their approach planned with its old
+-- direction, so they would land across the new runway. Re-plan those approaches (no
+-- from_pad, same as a reroute; the pad stays in place, only data.direction changed).
+-- pads.lua can't require flights (SPEC module order), so control.lua's rotate handler
+-- calls this after a successful rotation.
+function flights.repath_to(pad_id)
+  local dest = storage.pads[pad_id]
+  if not (dest and dest.entity and dest.entity.valid) then return end
+  local c = read_cfg()
+  for _, f in pairs(storage.flights) do
+    if f.dest_id == pad_id then
+      Flight.fly_to_pad(f, dest.entity.position, Flight.dir_vector(dest.direction), {
+        straight = not c.fancy,
+        last_turn = c.traffic and TRAFFIC_TURN or nil,
+      })
+    end
+  end
 end
 
 -- Stepping all flights -----------------------------------------------------------------------
@@ -390,12 +445,25 @@ end
 -- docked drone. true, or false if it can't. The payload formula is the dispatcher's
 -- (M5) business: an explicit send ships what it's asked to, on one drone.
 function flights.send(from_unit, to_unit, item_name, count)
+  -- R23: the remote contract is a boolean — validate the arguments before querying
+  -- or mutating any inventory. Stack counts are uint32: require a positive whole
+  -- number (NaN fails the >= comparison, fractions and > 2^32-1 fail the rest), and
+  -- item_name must name a real item prototype. A bare name selects normal quality in
+  -- both get_item_count and remove below: the same identifier in both operations.
+  if type(item_name) ~= "string" or prototypes.item[item_name] == nil then return false end
+  if type(count) ~= "number" or not (count >= 1) or count % 1 ~= 0 or count > 0xFFFFFFFF then
+    return false
+  end
   local origin = pads.data_for_unit(from_unit)
   local dest = pads.data_for_unit(to_unit)
   if not (origin and origin.entity and origin.entity.valid) then return false end
   if not (dest and dest.entity and dest.entity.valid) then return false end
   if origin.id == dest.id then return false end
-  if type(count) ~= "number" or count < 1 then return false end
+  -- R21: flights are same-surface ("at any distance on the same surface", SPEC): the
+  -- library takes its surface from the origin, so a cross-surface send would fly a
+  -- coordinate path on the wrong map. Refuse before anything is taken. Force-blind on
+  -- purpose, like v1 (the reviewer's R21 note: no force checks).
+  if origin.entity.surface ~= dest.entity.surface then return false end
   if origin.drones < 1 then return false end
   local inv = origin.entity.get_inventory(defines.inventory.chest)
   if not inv or inv.get_item_count(item_name) < count then return false end

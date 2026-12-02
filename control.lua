@@ -62,8 +62,16 @@ script.on_event(defines.events.on_entity_died, pads.on_died, pads.PAD_FILTER)
 script.on_event(defines.events.on_object_destroyed, pads.on_object_destroyed)
 
 -- Rotate a placed pad under the cursor with R / Shift+R (custom inputs, M1).
-script.on_event("wp-long-haul-rotate", function(event) pads.on_rotate(event, false) end)
-script.on_event("wp-long-haul-reverse-rotate", function(event) pads.on_rotate(event, true) end)
+-- R31: after a successful rotation, re-plan the approach of drones already inbound
+-- to that pad (pads.lua can't require flights, so the call lives here).
+script.on_event("wp-long-haul-rotate", function(event)
+  local id = pads.on_rotate(event, false)
+  if id then flights.repath_to(id) end
+end)
+script.on_event("wp-long-haul-reverse-rotate", function(event)
+  local id = pads.on_rotate(event, true)
+  if id then flights.repath_to(id) end
+end)
 
 -- Drone slots, tiers and request stripping (M3) + launch power-spike drop-off (M4).
 -- Every 30 ticks: dock inventory drones into the pad's slots up to the force's
