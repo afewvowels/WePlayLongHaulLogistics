@@ -268,33 +268,56 @@ local function named(parent, name)
   return nil
 end
 
--- R85: pad settings are shared state but two players can view the same pad. After a
--- handler writes a setting, push it into every other viewer's live panel so nobody
--- keeps a stale switch or an enabled picker while read_stats is off. except_index
--- skips the editing player: their textfield must not be rewritten while they type.
--- This deliberately does NOT run in the 30-tick refresh (Claude's ruling) — sync only
--- on change.
-local function sync_controls(data, except_index)
+-- R85: pad settings are shared state but two players can view the same pad, so after a
+-- handler writes a setting it is pushed into every other viewer's live panel — nobody
+-- keeps a stale switch or an enabled picker while read_stats is off.
+-- R92: each handler pushes ONLY its own setting group. Syncing all controls on every
+-- change rewrote another viewer's in-progress priority text: A clears "50" to type 7, B
+-- flips the switch, A's field gets "50" back, A types 7, the field reads "507" and the pad
+-- gets 255. `what` is "priority", "fill" or "stats" (the checkbox plus all four pickers);
+-- an unknown group syncs nothing. except_index skips the editing player: their controls
+-- already show what they just did, and their textfield must not be rewritten while they
+-- type. This deliberately does NOT run in the 30-tick refresh (Claude's ruling) — sync
+-- only on change.
+local function sync_controls(data, except_index, what)
   for player_index, id in pairs(storage.open) do
     if id == data.id and player_index ~= except_index then
       local player = game.get_player(player_index)
       local frame = player and player.gui.relative[GUI]
       if frame and frame.valid then
-        local prio = named(frame, "wp_priority")
-        if prio then prio.text = tostring(data.priority or C.DEFAULT_PRIORITY) end
-        local switch = named(frame, "wp_fill_switch")
-        if switch then switch.switch_state = data.fill and "right" or "left" end
-        local check = named(frame, "wp_read_stats")
-        if check then check.state = data.read_stats ~= false end
-        local stats = named(frame, "wp_stats")
-        if stats then
-          for _, child in ipairs(stats.children) do
-            if child.type == "choose-elem-button" and child.tags and child.tags.wp_stat then
-              set_picker(child, data, child.tags.wp_stat)
+        if what == "priority" then
+          local prio = named(frame, "wp_priority")
+          if prio then prio.text = tostring(data.priority or C.DEFAULT_PRIORITY) end
+        elseif what == "fill" then
+          local switch = named(frame, "wp_fill_switch")
+          if switch then switch.switch_state = data.fill and "right" or "left" end
+        elseif what == "stats" then
+          local check = named(frame, "wp_read_stats")
+          if check then check.state = data.read_stats ~= false end
+          local stats = named(frame, "wp_stats")
+          if stats then
+            for _, child in ipairs(stats.children) do
+              if child.type == "choose-elem-button" and child.tags and child.tags.wp_stat then
+                set_picker(child, data, child.tags.wp_stat)
+              end
             end
           end
         end
       end
+    end
+  end
+end
+
+-- R93: a slot withdrawal changes the slot display for EVERY live viewer of the pad, not
+-- just the clicker, so a second player can't see (and click) a slot the first one just
+-- emptied until the next 30-tick pass. Going through gui.refresh keeps the R75 guards: a
+-- viewer who lost the pad has its stale frame dropped rather than written to. Deleting a
+-- key inside this pairs loop (refresh's destroy) is legal Lua.
+local function refresh_viewers(data)
+  for player_index, id in pairs(storage.open) do
+    if id == data.id then
+      local viewer = game.get_player(player_index)
+      if viewer then gui.refresh(viewer) end
     end
   end
 end
@@ -307,16 +330,24 @@ function gui.on_text_changed(event)
   local data = open_data(event)
   if not data then return end
   local value = tonumber(event.element.text)
-  if value then
-    data.priority = math.max(C.MIN_PRIORITY, math.min(C.MAX_PRIORITY, math.floor(value)))
-    if data.priority ~= value then
-      -- R91: show the stored value when the clamp changed it (type 300, field ends
-      -- at 255 instead of lying until the next rebuild). A script write does not
-      -- raise on_gui_text_changed, so this cannot loop.
-      event.element.text = tostring(data.priority)
-    end
+  if not value then
+    -- R92: a cleared field is not a setting change. Syncing would push the OLD priority
+    -- back into every other viewer's frame for no reason, so wait for a real digit.
+    return
   end
-  sync_controls(data, event.player_index)
+  local previous = data.priority
+  data.priority = math.max(C.MIN_PRIORITY, math.min(C.MAX_PRIORITY, math.floor(value)))
+  if data.priority ~= value then
+    -- R91: show the stored value when the clamp changed it (type 300, field ends
+    -- at 255 instead of lying until the next rebuild). A script write does not
+    -- raise on_gui_text_changed, so this cannot loop.
+    event.element.text = tostring(data.priority)
+  end
+  if data.priority ~= previous then
+    -- R92: "50" -> "5" -> nothing else changed; only the priority is pushed, and only
+    -- when the stored value actually moved.
+    sync_controls(data, event.player_index, "priority")
+  end
 end
 
 -- Left = spread, right = fill (SPEC M5c's modes; the same record the remote set_fill
@@ -326,7 +357,7 @@ function gui.on_switch_state_changed(event)
   local data = open_data(event)
   if not data then return end
   data.fill = event.element.switch_state == "right"
-  sync_controls(data, event.player_index)
+  sync_controls(data, event.player_index, "fill") -- R92: a switch flip only changes fill
 end
 
 -- Unticking the checkbox disables the four pickers (and M8 stops publishing).
@@ -342,7 +373,9 @@ function gui.on_checked_state_changed(event)
       if child.type == "choose-elem-button" then child.enabled = data.read_stats end
     end
   end
-  sync_controls(data, event.player_index)
+  -- R92: "stats" is this handler's group (checkbox + all four pickers); other viewers'
+  -- priority fields and switches are left alone.
+  sync_controls(data, event.player_index, "stats")
 end
 
 -- Picking a signal (or clearing the picker) sets that statistic's signal.
@@ -355,9 +388,12 @@ function gui.on_elem_changed(event)
   if not data then return end
   if data.read_stats == false then
     -- R85: statistics are off (another viewer turned them off while this frame's
-    -- pickers were still enabled). Reject the write and grey the picker back out.
-    event.element.enabled = false
-    sync_controls(data, event.player_index)
+    -- pickers were still enabled). Reject the write. R97: restore the picker through
+    -- set_picker, which puts the stored signal back AND greys it out in one call —
+    -- setting enabled alone left the rejected pick sitting in this player's field.
+    -- Nothing in `data` changed, so no sync: the other frames were already pushed when
+    -- read_stats was switched, and build() creates a new frame with pickers greyed out.
+    set_picker(event.element, data, stat)
     return
   end
   local value = event.element.elem_value
@@ -369,7 +405,7 @@ function gui.on_elem_changed(event)
     data.stat_signals[stat] = nil
   end
   data.signal_cache = nil
-  sync_controls(data, event.player_index)
+  sync_controls(data, event.player_index, "stats") -- R92: a picker change is in "stats"
 end
 
 -- Clicking a drone slot button moves that slot's drones (up to 10) into the player's
@@ -389,7 +425,9 @@ function gui.on_click(event)
   if not player then return end
   local inserted = player.insert({ name = C.DRONE, count = count })
   data.drones = data.drones - inserted
-  gui.refresh(player)
+  -- R93: refresh every live viewer of this pad (the clicker included), so the slot that
+  -- just emptied clears in all frames at once instead of up to 30 ticks later.
+  refresh_viewers(data)
 end
 
 return gui

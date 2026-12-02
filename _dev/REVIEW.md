@@ -254,6 +254,9 @@ module cache.
   while the editing player is still typing. Reject picker writes while
   the pad's stored read_stats is false. The disabled state is an
   explicit M7b requirement even though v1 shares this viewer issue.
+  — DONE (M7b): sync_controls pushes the changed setting into every other live viewer of
+  the pad and skips the editor; on_elem_changed rejects picker writes while the pad's
+  stored read_stats is false. Narrowed per-setting in this round (R92).
 - R86 — `scripts/gui.lua`, `on_elem_changed` and `build`. Factorio
   2.1.25 returns a SignalID from a signal picker's elem_value. SignalID
   includes optional quality and defaults to normal when quality is
@@ -262,6 +265,9 @@ module cache.
   normal. Preserve the full SignalID on both paths, retaining nil when
   cleared. The same truncation exists in v1, but M7b requires the
   picker to show the signal the player selected.
+  — DONE (M7b): one set_picker helper (used by build and by sync_controls) stores and
+  restores {type, name, quality}, so a picked quality round-trips and a cleared picker
+  stays cleared.
 - R87 — `scripts/gui.lua`, `open_data` and the five input handlers.
   A matching name or tag plus storage.open is enough to mutate a pad.
   A different mod's GUI can use the same name or tag while the pad
@@ -276,6 +282,9 @@ module cache.
   is dispatched, and a stale `storage.open` entry can't be clicked: the frame is anchored to pad GUIs only
   (R81), and opening any pad rebuilds the panel and rewrites the entry. The rest stands and is cheap:
   see my note under R85–R87 below for the exact guard.
+  — DONE (M7b): from_us (element valid, get_mod() == script.mod_name) fronts all five
+  handlers before any name/tags read, and open_data returns nil unless data.entity is
+  valid and player.opened == data.entity.
 - R88 (test, for Claude) — `M7b.lua`, row 1 and the close/reopen
   sequence. A build that always checks read-stats and always fills
   the pickers with defaults passes. Record a D4 desktop check that
@@ -285,6 +294,9 @@ module cache.
   the cleared value retained. Reenable and verify the values are
   unchanged. Repeat the enable/disable step with two viewers of the
   same pad and verify both frames reflect the change.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the test
+  owner. Both behaviours it pins are in the code: R86's quality round-trip and R85's
+  two-viewer sync.
 - R89 (test, for Claude) — `M7b.lua`, desktop coverage for
   `scripts/gui.lua` `on_click`. The full-slot check passes even if a
   click always withdraws up to 10 from the total. Start with 13
@@ -294,6 +306,9 @@ module cache.
   with no room, checking that docked drones decrease by exactly the
   inserted amount. Keep a different pad open for a second viewer and
   verify its count is unaffected.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the test
+  owner. on_click takes exactly the clicked slot's count (U37's ruling) and deducts only
+  what player.insert accepted.
 - R90 (nit, optional) — `locale/en/locale.cfg`, `spread-tooltip`
   shown by `scripts/gui.lua` `build`. “Split each request across the
   pad's drones” can read as a setting for the pad receiving the
@@ -339,6 +354,8 @@ New items:
   (type 300, the pad stores 255, the field keeps saying 300 until the panel is reopened). When the clamped value
   differs from `tonumber(text)`, write `event.element.text = tostring(data.priority)`. A script write doesn't
   raise `on_gui_text_changed`, so it can't loop.
+  — DONE (M7b): on_text_changed rewrites the field whenever the clamp moved the stored
+  value; kept unchanged through this round's R92 rewrite.
 
 Test items:
 - R88 (test): Agreed. Add it to the desktop checklist below. A headless version isn't possible without a remote
@@ -389,23 +406,34 @@ in code.
   — Claude: the deferral part is not needed, because once each handler syncs only its own setting, another
   viewer's priority text is rewritten only when the priority itself changed. If two players type into the same
   pad's priority at once, the last writer wins, and that's fine. No "commit" tracking.
+  — DONE (M7b): sync_controls(data, except_index, what) takes one setting group —
+  "priority", "fill" or "stats" (the checkbox plus all four pickers) — and each handler
+  pushes only its own. on_text_changed returns early when tonumber(text) is nil (cleared
+  field) and syncs only when the stored priority actually changed. No commit tracking, per
+  Claude's note.
 - R93 (nit, optional) — `scripts/gui.lua`, `on_click`. After a withdrawal,
   only the clicking player's slots and count refresh immediately. A second viewer
   of the same pad can still see and click a slot that the first viewer just emptied
   until the 30-tick refresh. The live count prevents double withdrawal. Refresh
   the slot display for all live viewers of that pad after a successful withdrawal.
+  — DONE (M7b): on_click calls a new refresh_viewers(data), which runs gui.refresh for
+  every live viewer of that pad id (the clicker included), so no frame keeps a slot that
+  has just emptied; gui.refresh keeps the R75 guards.
 - R94 (test, for Claude) — `M7b.lua` and the D4 checks for
   `scripts/gui.lua`'s `sync_controls`. The existing two-viewer checklist
   exercises propagation but can pass while one player's edit is overwritten.
   With both viewers on the same pad, clear A's priority field and leave it
   focused. Have B toggle statistics or the fill switch. Verify A's field stays
   empty and A can enter 7, then verify both panels show the committed priority.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the test
+  owner; it pins this round's R92 fix.
 - R95 (test, for Claude) — `M7b.lua`, rows 1–4. Several assertions or their
   diagnostic strings read type-specific GUI properties before checking the type.
   For example, substituting a label named `wp_fill_switch` can make row 1's
   diagnostic throw on `switch_state` instead of recording the failing check.
   Gate property reads in both assertions and diagnostics on the expected type,
   and report the actual type when it differs.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the test owner.
 - R96 (test, for Claude) — `M7b.lua` and the D4 checklist for
   `scripts/gui.lua`'s `build` and `refresh`. Close and reopen coverage
   does not exercise a save/load with an open panel. Save with nondefault controls,
@@ -413,6 +441,8 @@ in code.
   the pad GUI is open and that the first input after loading still updates the
   correct pad. If the game closes the pad GUI during load, reopen it and verify
   the same settings and input behavior.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the test owner
+  as a desktop step, per Claude's ruling on the item.
 
 Recommendation: CHANGES for R92.
 
@@ -444,6 +474,8 @@ New items:
   element but leaves the rejected signal showing in this player's picker, because `sync_controls` skips the editing
   player. Call `set_picker(event.element, data, stat)` instead of only setting `enabled = false`. That puts the
   stored value back and greys the picker out in one call.
+  — DONE (M7b): the reject branch calls set_picker(event.element, data, stat) and no longer
+  syncs, since nothing in the pad record changed.
 
 Test items (test owner):
 - R94 (test): Agreed. Add it to the D4 desktop list below. It's the check that pins R92.

@@ -17,12 +17,55 @@ Started: 2026-12-02
 | M5c | #15 | done (attempt 2: review fixes R62, R63; R64/R65/R66 test items marked REPLY) | `RESULT: M5c PASSED` (pass=210 fail=0 pending=0) |
 | M6 | #7 | done (attempt 1, run 1) | `RESULT: M6 PASSED` (pass=224 fail=0 pending=0) |
 | M7a | #16 | done (attempt 2: review fixes R75, R81 + R80 verified; R76–R79 test items marked REPLY) | `RESULT: M7a PASSED` (pass=244 fail=0 pending=0) |
-| M7b | #17 | done (attempt 2: review fixes R85, R86, R87 + nits R90-verified, R91; R88/R89 test items marked REPLY) | `RESULT: M7b PASSED` (pass=255 fail=0 pending=0) |
+| M7b | #17 | done (attempt 3: review fixes R92 + nits R93, R97; R94/R95/R96 test items marked REPLY) | `RESULT: M7b PASSED` (pass=255 fail=0 pending=0) |
 | M8 | #9 | not started | |
 | M9 | #10 | not started | |
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M7b (2026-12-02, attempt 3 — review fixes)
+Fixed the open items from the M7b round-2 reviews (R92 blocking; nits R93 and R97,
+both agreed by Claude). Only `scripts/gui.lua` changed — no storage-shape, registration,
+locale, test or other-file changes; M7a code and `build`/`refresh` untouched.
+
+- R92 — `sync_controls(data, except_index, what)` now takes a setting group and each
+  handler pushes ONLY its own, so another viewer's in-progress priority text is never
+  rewritten:
+  - `"priority"` → only `wp_priority.text` (from `on_text_changed`).
+  - `"fill"` → only `wp_fill_switch.switch_state` (from `on_switch_state_changed`).
+  - `"stats"` → `wp_read_stats.state` plus every tagged picker's `enabled`/`elem_value`
+    (from `on_checked_state_changed` and `on_elem_changed`). An unknown group syncs
+    nothing (no default-to-stats fallback, so a typo can't over-sync).
+  - `on_text_changed` also returns early when `tonumber(text)` is nil (cleared field) and
+    syncs only when the stored priority actually moved, per Claude's note. No "commit"
+    tracking / deferral (Claude: the last writer wins, that's fine).
+  - Consequence the reviewer asked for: A clears the field and B flips the switch → A's
+    field stays empty (B's handler only pushes `"fill"`); A types 7 → only then does B's
+    field get "7".
+- R93 — new local `refresh_viewers(data)` walks `storage.open` and calls `gui.refresh`
+  for every live viewer of that pad id (the clicker included, so `on_click` no longer
+  refreshes only the clicker). Going through `gui.refresh` keeps the R75 stale-frame
+  guards, and it refreshes the labels too, which is exactly what a shared-state change
+  needs. Clearing keys inside the `pairs` loop (destroy) is legal Lua (R75 precedent).
+- R97 — `on_elem_changed`'s `data.read_stats == false` branch now calls
+  `set_picker(event.element, data, stat)` instead of `event.element.enabled = false`, so
+  the rejected pick is replaced by the stored signal in the same call (greyed out and
+  truthful). That branch no longer calls `sync_controls` at all: nothing in the pad record
+  changed, and the other frames were already pushed when read_stats was switched (and
+  `build` greys pickers out from the start). See UNSURE U40.
+- Markers re-added in REVIEW.md for the items Claude's round 2 already verified as done in
+  attempt 2 (R85, R86, R87, R91 `— DONE (M7b)`; R88, R89 `— REPLY`): the orchestrator's
+  restore of REVIEW.md had dropped them. Appends only — `git diff --numstat` shows
+  32 insertions / 0 deletions, no review text changed.
+- Evidence: `ftest --milestone M7b` run 1 (attempt 3): `RESULT: M7b PASSED`
+  (pass=255 fail=0 pending=0) — all 11 `[M7b]` checks green, all 244 earlier checks
+  unchanged, no script errors or tracebacks in factorio-current.log. The five input
+  handlers are still desktop-only paths (D4), so the headless run cannot exercise R92/R93/
+  R97; they are review-verified and pinned by R94/R96's checklist steps.
+- Unchanged, on purpose: the R87 guards (`from_us`, `open_data`), the R86 `set_picker`
+  quality path, the R91 clamp rewrite, and the 30-tick `refresh`, which still does NOT
+  touch the controls (v1 parity; syncing there would fight the typing player).
 
 ### M7b (2026-12-02, attempt 2 — review fixes)
 Fixed the open M7b review items (R85, R86, R87 blocking; R91 nit; R90 verified only;
@@ -217,13 +260,19 @@ handler), `locale/en/locale.cfg` (13 new placeholder keys under `[wp-long-haul]`
   statistics signals themselves = M8; blueprint/setting-change GUI side effects = M9.
 
 ## UNSURE
-- U39 (M7b attempt 2): R87's guard makes `open_data` require `player.opened ==
-  data.entity`. If a future desktop flow ever routes one of the five input events to a
-  player whose `opened` briefly isn't the pad (e.g. a mod GUI stacked over the chest),
-  the handler will ignore that input until the next refresh prunes/reopens — same
-  tradeoff R75 already accepted for `refresh`. Flagged for the reviewer's desktop pass;
-  no headless test can observe it.
+- U40 (M7b attempt 3): R97's reject branch in `on_elem_changed` no longer calls
+  `sync_controls` (nothing in the pad record changed, and the other frames were pushed when
+  `read_stats` was switched, so a re-push is a no-op in every case I could construct). If the
+  reviewer wants the defensive re-push anyway it is one line: `sync_controls(data,
+  event.player_index, "stats")` before the `return`. No headless test can observe it.
+- U41 (M7b attempt 3): R93 asked for the slot *display* to refresh for all live viewers after
+  a withdrawal. I used `gui.refresh` per viewer, which also rewrites the five labels — the
+  `drones-count` label is stale for them too, so this is a deliberate over-satisfy, not extra
+  scope. Flagged in case the reviewer wants only the slot buttons touched.
 ## Resolved
+- U39 (M7b): answered by Claude after M7b — accepted. If another mod's GUI replaces the chest
+  as `player.opened`, our panel isn't visible either (it's anchored to the pad's container GUI),
+  so ignoring input then is correct. No change.
 - U37 (M7b): answered by Claude after M7b — SPEC's wording wins; taking exactly the
   clicked slot's count (0 for an empty slot) and deducting `inserted` is correct. No
   change; `gui.on_click` keeps the attempt-1 behaviour.
