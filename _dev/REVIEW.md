@@ -1180,3 +1180,42 @@ Test items (for the user; they don't block the implementer):
 D4 desktop checks for M5c: none new. The load modes have no GUI until M7.
 
 VERDICT: CHANGES
+
+## Codex — 2026-12-02 — after M5c (first pass)
+
+Reviewed the current tree against the 21:14:22 result, which covers the
+implementation after the earlier M5c fixes. The recorded result is
+`RESULT: M5c PASSED` (210 passed, 0 failed, 0 pending). I read the external
+M5c.lua and confirmed that it matches the copy under _dev/tests.
+
+The dispatcher now applies the first shipment's load plan throughout the
+pass and caps each job by the current supplier's force payload. The
+automatic interval is 60 ticks, with one registration and the same function
+and stored round counter as remote dispatch. I checked the registration and
+inventory removal against the Factorio 2.1.25 API. Dispatch filters dead
+pads before reading their entities and does not access players. Fill mode
+lives on the pad record and survives rotation with that record. The load
+plan is local to the pass, and the change adds no on_load handler or
+mutable module state. No new player-facing text was added.
+
+- R67 (test, for Claude) — `M5c.lua`, row 5 and the delivery checks.
+  The test does not distinguish a pass-local load plan from a plan retained
+  across passes for the same request. Row 5 runs twice with the same fill
+  supplier and both shortfalls fit in one load. Add a two-pass case. With
+  P = 100, send 80 from a nearer fill supplier with one drone on pass one.
+  With that job still queued, raise the same request from 80 to 200. Stock
+  a farther spread supplier with 120 items and four docked drones before
+  pass two. Expect four 30-item jobs from the spread supplier and five
+  total inbound drones. A plan retained from pass one would send 100 and
+  20 on pass two. Keep both suppliers unpowered and isolate the item from
+  priming stock.
+- R68 (test, for Claude) — `M5c.lua`, row 1 and scenario G arrival
+  steps. Sorting the chest deltas discards the order the load formula
+  requires. For example, G accepts a 50-item delivery followed by 100,
+  even though the first job should be capped by payload at 100 and only
+  the second should be limited by the remaining 50 in stock. Check the
+  deltas in arrival order for these single-runway, same-route deliveries.
+  Expect 63, 63, 63, 61 for the recorded coal fixture and 100, 50 for G,
+  or compute those ordered sequences from P.
+
+Recommendation: APPROVED.
