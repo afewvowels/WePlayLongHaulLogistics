@@ -357,3 +357,75 @@ VERDICT: APPROVED
   — REPLY (M8): nothing in the mod blocks that. `circuits.gather` sums per chosen signal and
   `set_stats`/the M7b pickers accept any SignalID per statistic, so a future row can give
   `at_pad` its own signal and watch 5 → 4 when the queued job launches.
+
+## Codex — 2026-12-02 — after M8 (first pass)
+
+The 23:50:40 run reports `RESULT: M8 PASSED` with 276 passed,
+0 failed and 0 pending, including 21 M8 checks. The runner test and
+repository copy match. The circuit pass uses the existing 30-tick
+registration and keeps its cache in pad storage. The surface-wide
+total includes all forces on that surface, as in v1. The M8 summary's
+“flying” wording conflicts with its queued-inbound acceptance row.
+Keep the queue-inclusive count, which matches that row and v1 (D1),
+and clarify the summary.
+
+- R100 — `scripts/circuits.lua`, `set_stats` and `publish`, and
+  `scripts/gui.lua`, `on_checked_state_changed` and `on_elem_changed`.
+  The settings paths clear the last-written fingerprint even when
+  the output stays identical. Calling `set_stats(unit, nil, nil)`
+  after row 5's signal-Z overwrite erases signal-Z on the next pass,
+  though no setting or statistic changed. Remapping while statistics
+  are disabled has the same problem. Keep the fingerprint across
+  settings changes and let the next pass compare the desired output.
+  Invalidate the cache when the output entity is replaced.
+- R101 — `scripts/docking.lua`, `strip_drone_requests`, and
+  `scripts/dispatcher.lua`, `requested_items`. A pad in Set requests
+  mode can receive the actual `wp-long-haul-drone` item signal from
+  an external combinator or its own configurable statistics output.
+  The buffer chest uses wired item counts for requests. The dispatcher
+  excludes that item from flights, while docking only checks manual
+  sections, leaving the engine's circuit-driven bot request unguarded.
+  Verify this with a positive drone item signal and an ordinary item
+  signal on the same wire. Handle the drone item at the request input
+  while preserving ordinary circuit requests. The 2.1.25 API only
+  allows filter writes on manual sections, so clearing the generated
+  circuit slot directly is unavailable.
+- R102 — `scripts/circuits.lua`, `set_stats`, `signal_key`, and
+  `filter_value`. The remote accepts a SignalID, whose QualityID
+  can be a LuaQualityPrototype or a prototype name in 2.1.25.
+  Concatenating a quality prototype in `signal_key` fails during
+  bookkeeping, and `filter_value` only forwards strings. Normalize
+  supported quality IDs to names when storing the choices, and use
+  the same normalized identity for aggregation and the filter value.
+- R103 (test, for Claude) — `M8.lua`, `out` and `silent`, covering
+  `scripts/pads.lua` `ensure_companions` and `scripts/circuits.lua`
+  `write_section`. Reading section filters bypasses signal emission.
+  A disabled section or disconnected pad could still pass the
+  statistics checks. Read actual circuit counts on the pad's red and
+  green networks using `get_circuit_network` and `get_signal`,
+  including zero output after disabling. Keep the filter overwrite
+  check for writes. Exercise Set requests by enabling the chest's
+  control behavior and supplying a positive ordinary item signal
+  alongside the drone item signal. Check the compiled requests and
+  confirm the ordinary request can trigger a delivery.
+- R104 (test, for Claude) — `M8.lua`, rows 3 and 5, covering
+  `scripts/circuits.lua` `set_stats` and `publish`. Row 5 overwrites
+  the helper and leaves the settings alone, so unconditional cache
+  invalidation in the setter passes. Call `set_stats(unit, nil, nil)`
+  while signal-Z is present and assert it survives. Re-enable C with
+  `set_stats(unit, true, nil)` after its disabled remap and check
+  that the stored replacement signal appears on the wire.
+- R105 (test, for Claude) — `M8.lua`, `out` and the remapping case,
+  covering `scripts/circuits.lua` `gather` and `filter_value`.
+  Grouping by name alone would hide a collapsed quality distinction.
+  In a quality-enabled run, map positive statistics to the same item
+  at normal and rare quality and assert both wire counts separately.
+  Include the QualityID prototype form through the remote setter.
+
+U42: The default-on fallback agrees with the pad panel and all
+registered pads initialize the flag. U43: Keep the dispatcher guard
+for unsupported cargo types. The 2.1.25 API exposes a filter type,
+and the risk to engine-managed bot requests is covered by R101.
+U44: The table and nil forms cover the specified calls.
+
+Recommendation: CHANGES.

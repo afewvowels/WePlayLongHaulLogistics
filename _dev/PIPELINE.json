@@ -107,9 +107,9 @@
     },
     "M8": {
       "title": "circuit network (issue #9 \u00b7 tests: junior \u00b7 `scripts/circuits.lua`)",
-      "phase": "implement",
+      "phase": "review",
       "attempts": 1,
-      "review_rounds": 0,
+      "review_rounds": 1,
       "escalations": 0,
       "last_ftest": "RESULT: M8 PASSED",
       "base_commit": "cf2ab1820ae10e6a7474e02b4fb7d70c46481d55",
@@ -246,6 +246,8 @@
     }
   },
   "events": [
+    "2026-12-02 23:51  M8: codex first pass recommends CHANGES",
+    "2026-12-02 23:50  M8: review round 1 by codex then claude",
     "2026-12-02 23:50  M8: junior exited 0; orchestrator ftest -> RESULT: M8 PASSED",
     "2026-12-02 23:39  M8: junior attempt 1/5",
     "2026-12-02 23:39  M8: test approved - the implementer starts",
@@ -323,8 +325,6 @@
     "2026-12-02 22:07  run started (M0 to M7b)",
     "2026-12-02 22:07  new milestone(s) from SPEC.md: M7a, M7b",
     "2026-12-02 22:07  milestone(s) no longer in SPEC.md, dropped: M7",
-    "2026-12-02 21:58  finished the requested range (M0 to M6)",
-    "2026-12-02 21:58  M6: _dev compacted for the next milestone: REVIEW + STATUS 33 KB -> 13 KB (history in _dev/archive/)",
-    "2026-12-02 21:58  M6: VERDICT APPROVED"
+    "2026-12-02 21:58  finished the requested range (M0 to M6)"
   ]
 }
