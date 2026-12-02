@@ -133,3 +133,70 @@ VERDICT: APPROVED
 ## Test ideas for later — M7a (from the test review, not blocking; for the test owner)
 - An implementation that shows `number = 0` instead of nil on an empty slot passes. SPEC allows either reading, so this doesn't block.
 - The upper side of the power threshold (just under 1 MJ) is still only covered by the 2 MJ case, as agreed.
+
+## Codex — 2026-12-02 — after M7a (first pass)
+
+The 22:31:50 run records `RESULT: M7a PASSED` (244 passed, 0 failed,
+0 pending, including 20 M7a checks). The external M7a.lua matches the
+repository copy. This review uses the recorded run.
+
+Immediate docking reuses the M3 capacity and inventory rules. The panel
+reads the pad's force and uses the same power and hub predicates as
+launching and rebalancing. The missing-power-helper fallback follows the
+prior R33 ruling. control.lua registers each GUI event once and refreshes
+through the existing 30-tick handler. There is no mutable module cache
+or on_load handler.
+
+- R75 — `scripts/gui.lua`, `refresh` and `update`, and
+  `scripts/pads.lua`, `rotate_pad`. The Factorio 2.1.25 API says
+  closing a GUI on disconnect, death, or transition to spectator can
+  skip `on_gui_closed`. Refresh keeps an entry as long as the frame and
+  pad exist, even when the player no longer has that pad open. It also
+  leaves the entry when the frame is absent, and update skips deleted
+  players indefinitely. Rotation uses those entries to decide whom to
+  reopen the pad for, so a stale entry can cause a pad to reopen after
+  its GUI was closed. Make refresh clear the entry and any surviving
+  frame when the player no longer has that live pad entity open or
+  the frame is absent. Prune entries for deleted players. In rotation,
+  verify each candidate still has the old entity open before recording
+  the viewer, since a rotation can happen before the next refresh.
+- R76 (test, for Claude) — `M7a.lua`, rows 5 and 7. Both close via
+  `player.opened = nil`, so they cannot detect stale viewer state
+  after the engine closes a GUI without a close event. Exercise
+  controller loss while viewing a live pad and check that the frame
+  disappears by the next bookkeeping pass. Include a pad removal while
+  its frame is open. Use a desktop multiplayer check for disconnect and
+  rotation if the harness cannot model those events.
+- R77 (test, for Claude) — `M7a.lua`, rows 3 and 6. Row 3 can pass
+  with a 60-tick refresh, and rows 6a/6b only check role and network on
+  separate openings. Keep one frame open across a supply pass and a
+  roboport removal. Verify the same frame updates role, network caption,
+  and network tooltip at the next 30-tick boundary. Observe every tick
+  around that boundary and account for harness handler order.
+- R78 (test, for Claude) — `M7a.lua`, rows 1 and 4. All pads use one
+  force, the tested research stops at tier 1, and opening never has
+  more drones in the chest than the pad can dock. A tier capped at 3
+  slots or read from the viewer's force can pass. Open a tier-2 pad
+  from a player of a different tier where the game permits it, or use
+  separate viewers and pad forces. Put more than 40 drones into the
+  tier-2 chest and verify immediate docking of 40, the surplus left in
+  the chest, and a visible fourth slot with 10 drones. Compare with a
+  tier-0 panel and check that closing one viewer's panel leaves the
+  other viewer's panel intact.
+- R79 (test, for Claude) — `M7a.lua`, the inbound-flight step. The
+  destination opens only after launch and closes before landing. This
+  passes if the label counts airborne flights while ignoring reserved
+  drones still on a runway. Open the destination while the source's
+  loaded delivery is queued below the launch threshold and assert one
+  inbound. Keep that frame open through launch and arrival. Expect one
+  inbound after launch and zero after landing, with one additional
+  docked drone.
+
+- R80 (nit, optional) -- `locale/en/locale.cfg`, `role-tooltip`,
+  shown by `scripts/gui.lua` in `build`. The placeholder says hubs
+  keep all their drones for five minutes, although they continue to
+  launch deliveries. When replacing the placeholder, clarify that
+  hubs keep idle drones during rebalancing for five minutes after
+  their latest supply delivery.
+
+Recommendation: CHANGES for R75.
