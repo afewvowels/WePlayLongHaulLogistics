@@ -8,6 +8,7 @@ local docking = require("scripts.docking")
 local flights = require("scripts.flights")
 local dispatcher = require("scripts.dispatcher")
 local rebalancing = require("scripts.rebalancing")
+local circuits = require("scripts.circuits")
 
 local M = {}
 
@@ -53,6 +54,9 @@ function M.register()
     -- M6 (SPEC remote table): run one rebalance pass right now. The 300-tick
     -- handler in control.lua runs the same function by itself.
     rebalance = rebalancing.rebalance,
+    -- M8 (SPEC remote table): the pad's statistics controls — read_stats flag and the
+    -- four signal choices, exactly like the panel's checkbox and pickers (M7b).
+    set_stats = circuits.set_stats,
   })
 end
 

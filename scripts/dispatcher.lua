@@ -64,12 +64,25 @@ end
 -- requested amount (min × section multiplier); a nil `quality` means ANY quality
 -- in the API, and is treated as "normal" here, like v1 (U26: base-only mod;
 -- revisit if the quality mod becomes a supported configuration).
+--
+-- M8: a pad in "Set requests" mode compiles its requests from the signals on its
+-- circuit network — and M8 puts the pad's own drone statistics on that network.
+-- Only item signals can ever be shipped, and every later step (items_per_drone,
+-- the inventory/network get_item_count reads, which take an ItemWithQualityID)
+-- rejects anything else, so non-item signals are dropped here. SPEC M8: "drone
+-- signals must never become requests". `type` is optional in the API and reads
+-- nil for items, hence the prototype check as well.
+local function is_shippable(filter)
+  if filter.type and filter.type ~= "item" then return false end
+  return prototypes.item[filter.name] ~= nil
+end
+
 local function requested_items(entity)
   local point = entity.get_requester_point()
   local result = {}
   if not point then return result end
   for _, filter in pairs(point.filters or {}) do
-    if filter.name and filter.name ~= DRONE and (filter.count or 0) > 0 then
+    if filter.name and filter.name ~= DRONE and (filter.count or 0) > 0 and is_shippable(filter) then
       result[#result + 1] = {
         name = filter.name,
         quality = filter.quality or "normal",

@@ -350,4 +350,10 @@ VERDICT: APPROVED
 
 ## Test ideas for later — M8 (from the test review, not blocking; for the test owner)
 - Row 3 doesn't check what the `set_stats(C, nil, ...)` call returns.
+  — REPLY (M8): the implementation returns `true` there (live pad, `read_stats` nil leaves the
+  flag alone, the signal table replaces the choices); only the `set_stats(C, false, nil)` return
+  is asserted today. Adding the second return check is a test-file change for the test owner.
 - In the in-flight check, A's at-pad value dropping to 4 can't be seen, because at-pad isn't mapped to any signal. That is exactly what the previous review asked for. A future version could map at-pad to its own signal so the drop shows up.
+  — REPLY (M8): nothing in the mod blocks that. `circuits.gather` sums per chosen signal and
+  `set_stats`/the M7b pickers accept any SignalID per statistic, so a future row can give
+  `at_pad` its own signal and watch 5 → 4 when the queued job launches.

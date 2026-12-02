@@ -18,11 +18,78 @@ Started: 2026-12-02
 | M6 | #7 | done (attempt 1, run 1) | `RESULT: M6 PASSED` (pass=224 fail=0 pending=0) |
 | M7a | #16 | done (attempt 2: review fixes R75, R81 + R80 verified; R76–R79 test items marked REPLY) | `RESULT: M7a PASSED` (pass=244 fail=0 pending=0) |
 | M7b | #17 | done (attempt 3: review fixes R92 + nits R93, R97; R94/R95/R96 test items marked REPLY) | `RESULT: M7b PASSED` (pass=255 fail=0 pending=0) |
-| M8 | #9 | not started | |
+| M8 | #9 | done (attempt 1, run 1 passed; run 2 after the U43 guard) | `RESULT: M8 PASSED` (pass=276 fail=0 pending=0) |
 | M9 | #10 | not started | |
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M8 (2026-12-02, attempt 1)
+Circuit network (issue #9). Files: `scripts/circuits.lua` (new), `control.lua` (one call
+added to the existing 30-tick bookkeeping handler), `scripts/remote.lua` (`set_stats`),
+`scripts/dispatcher.lua` (the two-line `is_shippable` guard, see U43). No storage-shape
+change: pads already carry `signals`, `read_stats`, `stat_signals` (M2/M5) and
+`signal_cache` (written by M7b's handlers, first used here). No locale keys, no prototype
+changes, no new event registrations.
+
+- `scripts/circuits.lua` `update()` — the 30-tick pass (SPEC M8). Per pad: available =
+  `data.drones`, at_pad = docked + `#data.queue` (jobs still waiting on the runway),
+  inbound = `data.inbound_drones` (drones flying here), network = every drone on the pad's
+  surface. `surface_totals()` computes the network number once per surface per pass
+  (docked + waiting at every pad on that surface + every flight in the air on it), so a
+  pad on another surface (E in the test plan) is never counted — same shape as v1's
+  `script.on_nth_tick(30)` totals. Drones parked in a chest (over capacity) are inventory
+  items, not network drones (v1 parity).
+- Statistics are summed per chosen signal in `C.STATS` order, so two statistics on one
+  signal add up (row 4: available + network = 9 on signal-A), a statistic with no signal is
+  not output, and `read_stats` off produces an empty set ("outputs nothing").
+- Write-only-on-change (SPEC: "the pad remembers what it last wrote"): a fingerprint
+  (`type|name|quality=count;…`) lives in `data.signal_cache`; the combinator is rewritten
+  only when it moves. `nil` means "must write" — gui's checkbox/picker handlers already set
+  it to nil, and so does `set_stats` and a pad whose combinator has gone missing (so the
+  values come back after M9b re-creates the helper). The cache is updated only after a
+  successful write, so a pad that could not be written is retried next pass.
+- `write_section` writes the first section of the pad's hidden `wp-long-haul-pad-signals`
+  combinator (created by `pads.ensure_companions`, M2, script-wired to the pad):
+  `section.filters = {…}` (assigning replaces the section's filters in 2.1.25), then a sweep
+  clears any index we did not write. The sweep is belt-and-braces for the same outcome, and
+  it is what makes an empty write silent. Verified by row 5: an outside `signal-Z = 99`
+  survives a 30-tick pass while the values are unchanged, and the whole section is replaced
+  once they move.
+- Quality rides through (R86: "M8 and M9 will then carry the quality through for free"):
+  an item signal picked at a non-normal quality is written with that quality and is a
+  separate fingerprint key; virtual signals are written without a quality (which reads as
+  normal anyway).
+- `set_stats(unit_number, read_stats, signals)` (SPEC remote table): `false` unless the unit
+  number is a live registered pad (the same guard `dispatcher.set_priority`/`set_fill`
+  use); `read_stats` nil leaves the flag alone (row 3's second call); a `signals` table
+  REPLACES all four choices, and a missing or nameless entry means that statistic gets no
+  signal. Values are stored as full SignalIDs, so the panel's pickers and the wire agree.
+- control.lua: `circuits.update()` runs inside the existing `BOOKKEEPING_INTERVAL` handler
+  (rule 7: still one registration for that interval, now four modules), after
+  `docking.update` so drones that just docked reach the wire in the same pass, and before
+  `gui.update` so a live panel and the wire agree.
+- `scripts/dispatcher.lua` `requested_items` now ignores compiled request filters that are
+  not item signals (`is_shippable`), because M8 is what puts drone statistics on a pad's own
+  circuit network and a pad in "Set requests" mode compiles its requests from that network.
+  `items_per_drone` and the inventory/network `get_item_count` reads take an item name, so a
+  virtual signal sneaking into the need list would be chased as cargo and then rejected by
+  the API. Flagged as U43 (it touches an M5 file).
+- DESKTOP CHECKs for issue #12 (D4, not headless-testable): a pad set to "Set requests" from
+  a circuit still takes item requests from the wire, and its own drone statistics never turn
+  into drone requests. Why the code is safe to read that way: the four default statistics are
+  virtual signals (never the `wp-long-haul-drone` item), M3's `strip_drone_requests` removes
+  a hand-made drone request from manual sections, the dispatcher ignores non-item filters
+  (U43), and M8 writes only to the combinator — the requester point's circuit-controlled
+  section is not `is_manual`, so a script cannot edit it by design (2.1.25 docs) and we never
+  try.
+- Evidence: `ftest --milestone M8` run 1: `RESULT: M8 PASSED` (pass=276 fail=0 pending=0)
+  first run; run 2 after the U43 guard: `RESULT: M8 PASSED` (pass=276 fail=0 pending=0). All
+  21 `[M8]` lines green (rows 1–5: defaults with another surface excluded, waiting job +
+  inbound + network total, `read_stats` off silent and `nil` preserving off, two statistics
+  on one signal = 9, non-pad returns false, in-flight values, signal-Z surviving an unchanged
+  pass and being replaced after a change, whole sequence finished), all 255 earlier checks
+  unchanged, no script errors or tracebacks in factorio-current.log.
 
 ### M7b (2026-12-02, attempt 3 — review fixes)
 Fixed the open items from the M7b round-2 reviews (R92 blocking; nits R93 and R97,
@@ -173,17 +240,33 @@ No storage-shape change: pads already carry `priority`, `fill`, `read_stats`,
   earlier checks still green, no script errors in factorio-current.log.
 
 ## UNSURE
-- U40 (M7b attempt 3): R97's reject branch in `on_elem_changed` no longer calls
-  `sync_controls` (nothing in the pad record changed, and the other frames were pushed when
-  `read_stats` was switched, so a re-push is a no-op in every case I could construct). If the
-  reviewer wants the defensive re-push anyway it is one line: `sync_controls(data,
-  event.player_index, "stats")` before the `return`. No headless test can observe it.
-- U41 (M7b attempt 3): R93 asked for the slot *display* to refresh for all live viewers after
-  a withdrawal. I used `gui.refresh` per viewer, which also rewrites the five labels — the
-  `drones-count` label is stale for them too, so this is a deliberate over-satisfy, not extra
-  scope. Flagged in case the reviewer wants only the slot buttons touched.
+- U42 (M8): `gather` treats a pad as publishing when `data.read_stats ~= false`, the same
+  predicate `gui.set_picker`/`gui.build` use for the checkbox and the pickers, while v1 used
+  bare truthiness (`if data.read_stats then`). The two differ only for a pad record with no
+  `read_stats` field at all, which `pads.register_pad` never produces (it sets `true`) and
+  M9a's tags would set explicitly. Flagged for a reviewer who wants exact v1 wording; the
+  change is one condition.
+- U43 (M8): the `is_shippable` guard added to `scripts/dispatcher.lua` `requested_items`
+  (an M5 file, so possibly out of milestone scope) is my reading of SPEC M8's "drone signals
+  must never become requests": M8 is what puts the pad's statistics on the pad's own circuit
+  network, and a pad in "Set requests" mode compiles its requests from that network. I could
+  not prove from the 2.1.25 docs (or from a headless run) whether the engine actually puts
+  virtual signals into `LuaLogisticPoint.filters` — v1 has no guard and shipped, so it may be
+  unreachable. The guard is inert for item filters (`type` nil or "item" plus an existing item
+  prototype), so it cannot change any M5 result: run 2 passes 276/0 with it. Delete it if the
+  reviewer prefers strict v1 parity.
+- U44 (M8): `set_stats` with a `signals` value that is not a table (a string, `false`) is
+  ignored rather than an error or a clear — SPEC only defines the table form ("if `signals` is
+  given, it replaces all four choices"). A pad whose four choices all end up nameless is
+  silent, which is the documented meaning of a missing key.
 
 ## Resolved
+- U41 (M7b attempt 3): answered by Codex in the M7b round-3 review — "The normal refresh also
+  updates the docked count label and applies the existing stale-viewer guards." Kept as is;
+  Claude approved the milestone (VERDICT: APPROVED).
+- U40 (M7b attempt 3): answered by Codex in the M7b round-3 review — "Restoring the rejected
+  picker locally is sufficient. The reject path changes no pad settings." No re-push added;
+  Claude approved the milestone (VERDICT: APPROVED).
 - U39 (M7b): answered by Claude after M7b — accepted. If another mod's GUI replaces the chest
   as `player.opened`, our panel isn't visible either (it's anchored to the pad's container GUI),
   so ignoring input then is correct. No change.

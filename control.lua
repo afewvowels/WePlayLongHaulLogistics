@@ -9,6 +9,7 @@ local flights = require("scripts.flights")
 local dispatcher = require("scripts.dispatcher")
 local rebalancing = require("scripts.rebalancing")
 local gui = require("scripts.gui")
+local circuits = require("scripts.circuits")
 local mod_remote = require("scripts.remote")
 
 -- Create the storage tables from SPEC "Storage" if they are missing. Idempotent so
@@ -79,14 +80,18 @@ script.on_event("wp-long-haul-reverse-rotate", function(event)
   pads.on_rotate(event, true)
 end)
 
--- Drone slots, tiers and request stripping (M3) + launch power-spike drop-off (M4).
--- Every 30 ticks: dock inventory drones into the pad's slots up to the force's
--- research tier capacity, strip drone filters from manual logistic sections, and
--- bring a finished launch's power usage back to 500 kW. One registration per event
--- id (rule 7): this handler calls both modules.
+-- Drone slots, tiers and request stripping (M3) + launch power-spike drop-off (M4)
+-- + the pad panel refresh (M7a) + the circuit statistics (M8). Every 30 ticks: dock
+-- inventory drones into the pad's slots up to the force's research tier capacity, strip
+-- drone filters from manual logistic sections, bring a finished launch's power usage back
+-- to 500 kW, publish each pad's drone statistics on its hidden combinator, and refresh
+-- every open panel. One registration per event id (rule 7): this handler calls all four
+-- modules. circuits runs after docking.update so drones that just docked are on the wire
+-- in the same pass, and before gui.update so a live panel and the wire agree.
 script.on_nth_tick(C.BOOKKEEPING_INTERVAL, function(event)
   docking.update(event)
   flights.on_bookkeeping(event)
+  circuits.update()
   gui.update() -- M7a: refresh every open pad panel on the same 30-tick pass
 end)
 
