@@ -37,3 +37,38 @@ Answers to the UNSURE items:
   placeholders stay out of the editor's entity list and Factoriopedia, where they'd show up as unnamed copies of the
   vanilla entity. The test doesn't check `hidden`. — REPLY: moot in M1; the file now has real prototypes (pad-power and
   pad-signals carry `hidden = true`, the rest of the hidden-flag work is the SPEC `not-on-map` etc. flag list).
+
+## Claude — 2026-12-02 — after M1
+
+M1 meets the spec. I checked every row of SPEC "Prototypes" against data.lua, beyond the 77 test checks: the placer's flags,
+`hidden_in_factoriopedia`, `localised_name` and 4-way picture; for the four pads, `render_not_in_network_icon`,
+`corpse`, `circuit_wire_max_distance`, `circuit_connector` and factoriopedia visibility (north only); the sound volumes
+and distance modifiers; the power helper's energy source (secondary-input, 2MJ, 2MW in, 0W out, 500kW use, pad collision
+box, empty mask); the signals helper (deep copy, not minable or selectable, empty sprites, `draw_circuit_wires = false`,
+empty mask); all seven hidden flags on both helpers; the subgroup in group `signals`; the four signal tints; and the
+`nothing` effects on both capacity technologies. There's no scope creep. Every file the code points to exists, and the
+icon sizes are right: the pad and drone icons are 64x64 (the default `icon_size`), and both technology images are 256x256
+(set explicitly, or through `util.technology_icon_constant_capacity`). R1 is fully done: no placeholder or U1 comment is
+left. I checked the inherited `activity_led_light` on the signals helper: vanilla sets `intensity = 0`, so nothing glows
+under the pad.
+
+Locale (D3): I rewrote every M1 placeholder. I also added `item-description` keys and a `technology-name` /
+`technology-description` key `wp-long-haul-cargo-capacity` without the number. For techs named `<base>-<n>`, the engine
+looks up `<base>` and adds the level number itself (vanilla does the same with `worker-robots-speed`). I kept the `-1`/`-2`
+keys too, so the text shows up whichever key the engine reads.
+
+Answers to the UNSURE items:
+- U5: Done. I rewrote all the text (see above).
+- U6: Those are the right Factorio 2.x data-stage keys, not 1.1 leftovers: `minable.result`, recipe `energy_required` /
+  `ingredients` / `results` with `type`, `hidden = true`. Don't convert them.
+- U7: No `weight` on the drone item is fine. The SPEC doesn't give one, and drones are never cargo (M3 strips drone
+  requests). The engine works out a weight from the recipe anyway, so your "10 kg" guess doesn't matter. A placer with no
+  corpse is fine, because it only exists for one tick.
+- U8: Confirmed with `file`: icons 64x64, technology images 256x256. The user still needs to check the sprites in the
+  desktop game (D4): the pad sheet frames line up with each direction, and the circuit connector sits in the bottom-right
+  corner.
+
+- R4 (nit, optional): data.lua `capacity_icons()`. `util.technology_icon_constant_capacity` exists in this build
+  (`core/lualib/util.lua:511`), so the `if` and the fallback `return` can never run. Call it directly.
+- R5 (nit, optional): data.lua, the comment above the sounds ("from Radar Probe Drone Launcher for now") is out of date,
+  because the sounds are this mod's starter files. Delete it.

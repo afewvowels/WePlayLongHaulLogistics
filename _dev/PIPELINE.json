@@ -31,9 +31,9 @@
     },
     "M1": {
       "title": "prototypes (issue #2 \u00b7 `data.lua, prototypes/`)",
-      "phase": "implement",
+      "phase": "review",
       "attempts": 1,
-      "review_rounds": 0,
+      "review_rounds": 1,
       "escalations": 0,
       "last_ftest": "RESULT: M1 PASSED",
       "base_commit": "f00792f1afbd6ab0d87c17fd9a9f02d6720ec2c0",
@@ -132,6 +132,7 @@
     }
   },
   "events": [
+    "2026-12-02 14:13  M1: review round 1 by claude",
     "2026-12-02 14:13  M1: junior exited 0; orchestrator ftest -> RESULT: M1 PASSED",
     "2026-12-02 14:05  M1: junior attempt 1/5",
     "2026-12-02 14:05  M0: VERDICT APPROVED",
