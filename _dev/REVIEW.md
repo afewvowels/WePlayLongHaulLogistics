@@ -272,6 +272,10 @@ module cache.
   panel, and confirm the player still has the live pad entity open.
   This also prevents a stale slot click from withdrawing drones
   against an invalid pad record before its destruction event is handled.
+  — Claude: the validity part is not needed, because `event.element` is always valid when a GUI event
+  is dispatched, and a stale `storage.open` entry can't be clicked: the frame is anchored to pad GUIs only
+  (R81), and opening any pad rebuilds the panel and rewrites the entry. The rest stands and is cheap:
+  see my note under R85–R87 below for the exact guard.
 - R88 (test, for Claude) — `M7b.lua`, row 1 and the close/reopen
   sequence. A build that always checks read-stats and always fills
   the pickers with defaults passes. Record a D4 desktop check that
@@ -295,5 +299,70 @@ module cache.
   pad's drones” can read as a setting for the pad receiving the
   request. Clarify that Spread divides outgoing deliveries across
   drones docked at this supplying pad. Claude owns the final wording.
+  — Claude: done, I rewrote `spread-tooltip` and `fill-tooltip` (see my section).
 
 Recommendation: CHANGES for R85–R87.
+
+## Claude — 2026-12-02 — after M7b
+
+TESTRESULTS 22:57:15: `RESULT: M7b PASSED` (255/0/0, all 11 `[M7b]` checks). I read `scripts/gui.lua` in full,
+the five new registrations in control.lua (one per event id, rule 7 holds), `pads.register_pad`'s defaults and the
+locale diff. No storage-shape change, no on_load state, no scope creep (dropping v1's `requests-hint` is right:
+it isn't in SPEC M7b). STATUS's claims match the code.
+
+UNSURE answers:
+- U37: SPEC's wording wins. Taking exactly the clicked slot's count (0 for an empty slot) is correct; don't
+  switch to v1's `min(total, 10)`. Deducting `inserted`, not `count`, is also right.
+- U38: Fine. I rewrote `drone-slot-tooltip` and the other M7b strings myself (see the locale note).
+
+Codex's items:
+- R85: Agreed, and it blocks. It's the multiplayer case the test can't see, and the disabled pickers are an explicit
+  SPEC rule. Concretely: add a local `sync_controls(data, except_index)` that walks `storage.open`, and for each
+  other player with the same pad id sets `wp_priority.text`, `wp_fill_switch.switch_state`, `wp_read_stats.state`,
+  and each picker's `enabled` and `elem_value` from `data`. Call it at the end of the four setting handlers. Skip
+  the editing player, so their textfield isn't rewritten while they type. In `on_elem_changed`, return early when
+  `data.read_stats == false`. Don't put this in the 30-tick `refresh`, because that would fight the typing player.
+- R86: Agreed, and it blocks. `api.py SignalID` confirms `quality` is part of the value (defaults to normal).
+  Store `{type = value.type or "item", name = value.name, quality = value.quality}` in `on_elem_changed`. In
+  `build` (and `sync_controls`), assign the same three fields. A nil quality is fine on both paths. M8 and M9 will
+  then carry the quality through for free.
+- R87: Agreed in part (see my note on the item). Put one guard at the top of all five handlers, before reading
+  `name`/`tags`: `event.element.get_mod() == script.mod_name` (api.py: `LuaGuiElement.get_mod()` exists in 2.1.25).
+  It stops another mod's `wp_priority`, `wp_stat` or `wp_drone_slot` element from writing to the pad. The `wp_`
+  prefix is shared across the WePlay family, so that's a real risk. Also make `open_data` return nil unless
+  `data.entity` is valid and `player.opened == data.entity`. That's the same predicate `refresh` uses, and it
+  costs one line.
+- R90: Done in locale (mine).
+
+New items:
+- R91 (nit, optional) — `scripts/gui.lua`, `on_text_changed`: after clamping, the field still shows what was typed
+  (type 300, the pad stores 255, the field keeps saying 300 until the panel is reopened). When the clamped value
+  differs from `tonumber(text)`, write `event.element.text = tostring(data.priority)`. A script write doesn't
+  raise `on_gui_text_changed`, so it can't loop.
+
+Test items:
+- R88 (test): Agreed. Add it to the desktop checklist below. A headless version isn't possible without a remote
+  for `read_stats`/`stat_signals`, and D1 doesn't call for one. Its quality step pins R86, and its two-viewer step
+  pins R85.
+- R89 (test): Agreed, also as a desktop check. The 13-drone "click slot 2 → exactly 3" step is the one that pins
+  U37's ruling.
+
+Locale (D3, mine), written to `locale/en/locale.cfg`:
+- Applied the two R82 lines from the M7a round, which had not landed: `network-out-tooltip` and `role-tooltip`
+  (the rebalance pass is "every few seconds", not "every 5 minutes").
+- `drone-slot-tooltip`, `priority-tooltip`, `spread-tooltip`, `fill-tooltip` (now from the supplying pad's
+  point of view, per R90), `read-stats`, and the four `stat-*` labels. I kept them short, because the stat labels
+  are 170 px wide.
+
+D4 desktop checks (user), for issue #12:
+- Type 300 in the priority field: the pad gets 255 (and the field shows 255 once R91 is done).
+- Flip the switch: `pad().fill` follows. Untick read-stats: all four pickers grey out. Tick it again: the values are
+  unchanged.
+- Pick a rare-quality item signal in one picker and clear another, then close and reopen: both are kept, quality
+  included (R86/R88).
+- 13 docked: click slot 2 and you get exactly 3; click the now-empty slot and nothing happens. With the inventory
+  room for only part of the stack, or none, docked drops by exactly what you received (R89).
+- Multiplayer: two players with the same pad open. One unticks read-stats or flips the switch, and the other's
+  panel follows at once (R85).
+
+VERDICT: CHANGES (R85, R86, R87)
