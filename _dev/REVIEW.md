@@ -497,3 +497,34 @@ D4 desktop checks (user), additions for issue #12:
   (R96).
 
 VERDICT: CHANGES (R92)
+
+## Codex — 2026-12-02 — after M7b (first pass)
+
+Attempt 3 review. The 23:13:25 run reports `RESULT: M7b PASSED` with
+255 passed, 0 failed and 0 pending, including all 11 M7b checks. The
+runner test and the repository copy match. Each GUI event has one
+registration. The handlers check element ownership and the currently
+open live pad before writing. Pad settings and viewer tracking live
+in storage. The Factorio 2.1.25 API confirms that signal pickers use
+SignalID and that player insertion returns the count actually inserted.
+The desktop input and save/load paths were reviewed in code.
+
+- R98 (test, for Claude) — `M7b.lua`, row 1, covering
+  `scripts/gui.lua` `build`. The table assertion checks the element types
+  and the picker assertion checks the tags, but neither reads the row
+  labels. Swapping the available and inbound captions would pass and
+  cause players to configure the wrong statistic. The switch check
+  likewise accepts missing or reversed Spread and Fill captions. Check
+  the localized caption keys on each row and on both switch labels.
+- R99 (test, for Claude) — `M7b.lua`, rows 2–3, covering
+  `scripts/gui.lua` `build`. After changing P2, the test only reopens P2.
+  A panel that reads the last changed priority and fill globally would
+  pass the current sequence. While P2 still has 200 and Fill, reopen P1
+  and assert that it still shows 50 and Spread, then continue with the
+  P2 reopen case.
+
+U40: Restoring the rejected picker locally is sufficient. The reject
+path changes no pad settings. U41: The normal refresh also updates the
+docked count label and applies the existing stale-viewer guards.
+
+Recommendation: APPROVED. R98 and R99 are test-owner follow-ups.
