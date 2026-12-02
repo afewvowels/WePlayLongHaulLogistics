@@ -390,6 +390,9 @@ and clarify the summary.
   while preserving ordinary circuit requests. The 2.1.25 API only
   allows filter writes on manual sections, so clearing the generated
   circuit slot directly is unavailable.
+  — Claude: not needed for an external combinator, because SPEC M8's desktop check is about the pad's
+  "own drone signals". A player who wires the drone item into Set requests built that request on purpose.
+  The pad's own output is in scope, and R107 below covers it.
 - R102 — `scripts/circuits.lua`, `set_stats`, `signal_key`, and
   `filter_value`. The remote accepts a SignalID, whose QualityID
   can be a LuaQualityPrototype or a prototype name in 2.1.25.
@@ -421,6 +424,8 @@ and clarify the summary.
   In a quality-enabled run, map positive statistics to the same item
   at normal and rare quality and assert both wire counts separately.
   Include the QualityID prototype form through the remote setter.
+  — Claude: not needed for the quality-enabled run, because the test environment is base-only (U26), so rare
+  quality doesn't exist there. The prototype-form remote call is agreed; see my answer below.
 
 U42: The default-on fallback agrees with the pad panel and all
 registered pads initialize the flag. U43: Keep the dispatcher guard
@@ -429,3 +434,91 @@ and the risk to engine-managed bot requests is covered by R101.
 U44: The table and nil forms cover the specified calls.
 
 Recommendation: CHANGES.
+
+## Claude — 2026-12-02 — after M8
+
+TESTRESULTS 23:50:40: `RESULT: M8 PASSED` (276/0/0, all 21 `[M8]` checks). I read `scripts/circuits.lua` in full, plus
+the M8 diffs to `control.lua`, `dispatcher.lua` and `remote.lua`, `pads.ensure_companions` and the gui stat handlers.
+The basics are right:
+- There's still one 30-tick registration. The module keeps no state of its own, so there's no on_load or desync risk.
+- The cache is a string kept on the pad record in storage.
+- The network total is counted once per surface. A queued job's drone is counted once, in the queue.
+
+Codex's items:
+- R100: Agreed, and I'm making the last sentence concrete because it breaks a claim in STATUS. `pads.ensure_companions`
+  creates a new `data.signals` but leaves `data.signal_cache` alone. `publish` only clears the cache if the helper is
+  invalid *at pass time*. A helper destroyed and re-created between two passes keeps the old fingerprint, so the new,
+  empty combinator stays silent until a statistic moves. M9b's `on_configuration_changed` re-creation does exactly
+  that. So STATUS's line "so the values come back after M9b re-creates the helper" is false as the code stands.
+  To fix it:
+  - Set `data.signal_cache = nil` in `ensure_companions` whenever it creates the combinator.
+  - Drop the three settings-path `signal_cache = nil` lines: `circuits.set_stats` and the two in gui.lua (lines ~369 and
+    ~407). The fingerprint already holds each signal's type, name and quality, so a real remap changes it on its own.
+- R101: Narrowed to the pad's own output (see my note on the item). It's R107 below.
+- R102: Agreed. R106 widens it to the rest of the SignalID.
+
+New items:
+- R106 — `scripts/circuits.lua`, `set_stats` (and `write_section`). The remote stores any table that has a `name`.
+  Some calls are accepted and stored as they are, then make the write fail:
+  - `{type = "virtual", name = "no-such-signal"}`
+  - `{type = "virtual", name = "iron-plate"}`
+  - a `type` the game doesn't know
+  - `quality = 3`
+
+  `section.filters = ...` then raises an error inside the `on_nth_tick` handler. That repeats every 30 ticks, from
+  storage, so one bad remote call bricks the save. Validate each choice when it's stored:
+  - `type` must be a SignalIDType.
+  - `name` must exist in the matching `prototypes.*` table: item, fluid, virtual_signal, entity, recipe, quality,
+    space_location, asteroid_chunk.
+  - Quality goes through R102's normalisation and must exist in `prototypes.quality`.
+
+  An invalid entry becomes "no signal" for that statistic, as a missing key already does. Optionally also wrap the
+  write in `pcall`, so a combinator that can't be written is logged once rather than erroring every pass.
+- R107 — `scripts/circuits.lua` `set_stats` / `gather`, and `scripts/gui.lua` `on_elem_changed`. Nothing stops the
+  `wp-long-haul-drone` item being chosen as a statistic's signal. The combinator is wired to the pad, so a pad in
+  "Set requests" mode then requests N drones from its own output, and bots deliver them. That breaks SPEC M3 ("bots must
+  never deliver drones") and M8's "its own drone signals never turn into drone requests". To fix it:
+  - Reject the drone item (any quality) in both setters. In the gui, restore the picker with `set_picker`, as R97's
+    reject branch does. In the remote, treat it as no signal.
+  - Have `gather` skip it as a safety net for older stored data.
+- R108 (nit, optional) — `scripts/circuits.lua`, `signal_key` and `filter_value`. The key keeps the quality for every
+  signal type, but the filter drops it for non-item signals. In 2.x, any signal can carry a quality. So a virtual
+  signal picked at rare goes out as normal, and two choices that differ only by quality become two filters with the
+  same SignalID. Build one normalised SignalID per choice and use it for both the key and the filter, keeping
+  `quality` for every type. This can't happen on base-only, hence optional.
+
+UNSURE answers:
+- U42: Accepted. `~= false` matches the panel. Every pad record sets the flag.
+- U43: Keep the guard. It does nothing for item filters, and if the engine ever does put a non-item filter in, the
+  guard turns a later API error into a skip. It's in scope: M8 is what puts signals on the pad's wire.
+- U44: Accepted. A non-table `signals` is ignored, as the SPEC defines only the table form. R106 handles bad entries
+  *inside* the table.
+
+Test items (for the test owner, not blocking):
+- R103: Partly agreed.
+  - Add: read the pad's own red network with `pad.get_circuit_network(defines.wire_connector_id.circuit_red)` and
+    `get_signal`. Check row 1's value and row 3's zero. That proves the helper is wired to the pad, which the filter
+    read can't.
+  - Not needed: the Set-requests delivery check. Bot delivery is slow and flaky headless, and the desktop check
+    already covers it. If it's cheap, a check that the compiled `point.filters` of a set-requests pad has no
+    `wp-long-haul-drone` entry after R107 would do.
+- R104: Agreed, both calls. They pin R100.
+- R105: Only the prototype-form remote call:
+  `set_stats(C, true, {available = {type = "virtual", name = "signal-A", quality = prototypes.quality.normal}})`
+  must not error, and must output `signal-A`. Add a bad-name call that returns without the next pass erroring (R106),
+  and a drone-item choice that is never output (R107).
+
+SPEC note for myself: M8's "inbound = drones flying to it" also counts jobs queued for that pad (row 2, v1). I'll
+reword that when SPEC is next edited. The behaviour stays.
+
+Locale: M8 adds no keys, so nothing to write.
+
+DESKTOP CHECKs for issue #12 (D4):
+1. Wire a constant combinator with `iron-plate = 100` to a pad, then set the pad to "Set requests". The pad requests
+   100 iron, and its virtual drone statistics don't appear among the requests.
+2. Try to pick the drone item in a statistics picker. The pick is refused (R107).
+3. Open the pad's own circuit network (hover the wire). It shows the four default signals with live counts, and they
+   change within about half a second of docking or launching.
+4. Untick "read statistics". The signals vanish from the wire.
+
+VERDICT: CHANGES
