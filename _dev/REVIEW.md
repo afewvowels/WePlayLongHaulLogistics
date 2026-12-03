@@ -563,3 +563,7 @@ last round.
 DESKTOP CHECKs for issue #12 (D4): 1–6 as recorded in my last two sections. Nothing new.
 
 VERDICT: APPROVED
+
+## Test ideas for later — M9b (from the test review, not blocking; for the test owner)
+- The "same sprite object" rule means an implementation that redraws the icon every tick would fail. That's stricter than SPEC's wording, but this review asked for it, and moving one object is the normal way. If it ever counts against a reasonable implementation, consider relaxing it to "an alt-mode `item/iron-plate` sprite has moved".
+- Changing the map setting during a flight is still only checked on the desktop.

@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-03 00:51
+**Updated:** 2026-12-03 01:08
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -25,6 +25,18 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M9b polish (issue #19 · part of #10 · tests: | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-03 01:08  M9b: the test review's 'Later' ideas were saved to REVIEW.md
+- 2026-12-03 01:07  M9b: claude reviews the new test
+- 2026-12-03 01:07  M9b: test validation passed
+- 2026-12-03 01:05  M9b: test-writer (codex) attempt 2
+- 2026-12-03 01:05  M9b: test-writer used 1 tries - escalating to codex
+- 2026-12-03 01:05  M9b: test review: CHANGES
+- 2026-12-03 01:05  M9b: claude reviews the new test (final say)
+- 2026-12-03 01:05  M9b: codex first pass recommends CHANGES
+- 2026-12-03 01:04  M9b: codex reviews the new test (first pass)
+- 2026-12-03 01:04  M9b: test validation passed
+- 2026-12-03 00:51  M9b: test-writer (junior) attempt 1
+- 2026-12-03 00:51  M9b: the test has no [M9b] checks yet - the test-writer goes first
 - 2026-12-03 00:51  M9a: _dev compacted for the next milestone: REVIEW + STATUS 84 KB -> 52 KB (history in _dev/archive/)
 - 2026-12-03 00:51  M9a: VERDICT APPROVED
 - 2026-12-03 00:50  M9a: codex first pass recommends APPROVED
@@ -93,15 +105,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 23:15  M7b: VERDICT APPROVED
 - 2026-12-02 23:14  M7b: codex first pass recommends APPROVED
 - 2026-12-02 23:13  M7b: review round 3 by codex then claude
-- 2026-12-02 23:13  M7b: junior exited 0; orchestrator ftest -> RESULT: M7b PASSED
-- 2026-12-02 23:07  M7b: junior attempt 1/5 (fixing review items)
-- 2026-12-02 23:07  M7b: VERDICT CHANGES
-- 2026-12-02 23:06  M7b: codex first pass recommends CHANGES
-- 2026-12-02 23:05  M7b: review round 2 by codex then claude
-- 2026-12-02 23:05  M7b: junior exited 0; orchestrator ftest -> RESULT: M7b PASSED
-- 2026-12-02 23:05  M7b: LANE: junior changed `_dev/REVIEW.md`, which isn't theirs to edit - restored it
-- 2026-12-02 23:00  M7b: junior attempt 1/5 (fixing review items)
-- 2026-12-02 23:00  M7b: VERDICT CHANGES
-- 2026-12-02 22:58  M7b: codex first pass recommends CHANGES
-- 2026-12-02 22:57  M7b: review round 1 by codex then claude
-- 2026-12-02 22:57  M7b: junior exited 0; orchestrator ftest -> RESULT: M7b PASSED
