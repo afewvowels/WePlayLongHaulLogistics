@@ -700,3 +700,45 @@ DESKTOP CHECKs for issue #12 (D4). These replace my earlier list, with the same 
    group comes back with its filters.
 
 VERDICT: CHANGES
+
+## Codex — 2026-12-03 — after M9a (first pass)
+
+The newest recorded run (00:45:06) reports `RESULT: M9a PASSED`
+with 293 passed, 0 failed and 0 pending, including all 16 tagged M9a
+checks. The runner test matches the repository copy. The R124 wire
+tuple fix and the R125, R126 and R128 changes are present. Build,
+capture and paste each use a single event registration. The new
+handlers retain no mutable state outside storage. Blueprint capture
+still needs the desktop checks already recorded above.
+
+- R129 — `scripts/blueprints.lua`, `on_settings_pasted`, and
+  `scripts/gui.lua`, `gui.update` and `sync_controls`. If one player
+  views the destination pad while another pastes onto it, the paste
+  updates the pad record but leaves the first player's priority,
+  fill mode, read-statistics checkbox and signal pickers at their old
+  values. The periodic refresh does not sync these controls, and the
+  existing change handlers only sync the setting group they edit.
+  A player can therefore act on obsolete settings, including a
+  picker that still appears enabled after the paste disabled statistics.
+  After applying the paste, use the existing change-driven GUI sync
+  for each group that changed and include every current viewer. Keep
+  the periodic refresh and unchanged priority text alone, as in R92.
+- R130 (test, for Claude) — `M9a.lua`, the row 4 paste fixture and
+  post-paste assertions. The test verifies the pad record and
+  combinator, so it passes with the stale panel described in R129.
+  Extend desktop check 4 with two players. Leave the destination panel
+  open for the first player, then paste from a pad with a different
+  priority and fill mode, statistics disabled and different signal
+  choices using the second player. Check the first player's controls
+  immediately, including the checkbox, picker selections and disabled
+  state, without reopening the panel.
+- R131 (test, for Claude) — `M9a.lua`, `test.setup` request
+  assertions. The positive-minimum requests all use normal quality
+  and the assertions only compare names and amounts. A converter
+  that hard-codes normal quality for every request passes. Use a
+  valid non-normal quality for one positive-minimum request and
+  assert the restored `value.quality` alongside its slot, name and
+  amount. This checks quality preservation independently of R119's
+  max-only comparator fixture.
+
+VERDICT: CHANGES
