@@ -357,6 +357,9 @@ remains unverified in-game.
   unrelated keys, and submit the transformed entity list once. This is
   also how v1 submits its tags. The hand-authored ghost fixtures bypass
   the failing save path entirely.
+  — DONE (M9a): folded into R122's rewrite — the five keys are merged into each
+  converted entry's own `tags` during the snapshot pass and the transformed entity
+  list is submitted exactly once; `set_blueprint_entity_tags` is not called at all.
 - R116 — `scripts/blueprints.lua`, `request_filter` and
   `apply_request_sections`. The converter drops max-only filters
   (`count = 0` with a finite `max_count`) and omits the quality comparator.
@@ -369,6 +372,12 @@ remains unverified in-game.
   runtime allows them, and use the v1 fallback when a positive minimum
   has no quality. Keep the drone-item exclusion. A rejected write of
   an otherwise supported request should be diagnosable.
+  — DONE (M9a): `request_filter` keeps zero-min rows (count 0 or absent: the saved
+  `comparator` and resolved `quality` pass through inside `value`, `max_count` is
+  kept); min >= 1 rows write `comparator = "="` and default a nil quality to
+  "normal" like v1. The signal still goes through `normalize_signal`, so the
+  drone-item exclusion stands, and failed `set_slot` / multiplier writes now
+  `log()` the reason and the slot instead of vanishing silently.
 - R117 — `scripts/blueprints.lua`, `apply_request_sections`. U50's
   integer conversion changes valid serialized multipliers. Both
   `LogisticSection.multiplier` and `LuaLogisticSection.multiplier`
@@ -376,6 +385,10 @@ remains unverified in-game.
   and a value below 1 is discarded before the engine can validate it.
   Pass the original finite float to the API and let the engine enforce
   its range.
+  — DONE (M9a): the `math.floor` and the `>= 1` test are gone; a saved finite
+  float (`multiplier > 0`, NaN/inf excluded) is passed to the property unchanged
+  inside the existing pcall, so 1.5 stays 1.5 and the engine's own range check
+  decides rejections (now logged).
 - R118 — `scripts/blueprints.lua`, `on_setup_blueprint` and
   `blueprint_holder`. Conversion currently depends on a live registered
   mapping entry, so a missing, invalid, or unregistered source leaves
@@ -387,6 +400,14 @@ remains unverified in-game.
   its settings. For cases with neither a usable stack nor a record,
   retain v1's guarded `blueprint_to_setup` and cursor-stack fallback
   if that capture route is supported by the desktop game.
+  — DONE (M9a): every entry whose name is in `C.DIR_BY_PAD` converts, with or
+  without a mapping or pad data; its serialized `request_filters` always rides in
+  the `wp_request_filters` tag, and the four settings tags are written only when
+  the mapped source is valid, `real.name == bp.name`, and `pads.get_data(real)`
+  resolves (build defaults cover the rest). A missing mapping no longer returns
+  early, and `blueprint_holder` gained the `player.blueprint_to_setup` fallback
+  (api.py: `LuaPlayer.blueprint_to_setup: LuaItemStack`), guarded by
+  `valid_for_read and is_blueprint`.
 - R119 (test, for Claude) — `M9a.lua`, `build_ghost` and the request
   assertions in `test.setup`. The fixture uses equality at normal
   quality, positive minima, integer multipliers and slot 1 in both
@@ -397,6 +418,11 @@ remains unverified in-game.
   force without the group and into one with a pre-existing group.
   Decide how to retain serialized filters on first import if the engine
   supplies them, while preserving the settings of existing group members.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the
+  test owner. The code now supports all three fixtures: sparse slot indices are
+  honoured (saved `index` used), fractional multipliers pass through unchanged
+  (R117), max-only filters restore (R116), and a brand-new named group's saved
+  filters are written while a pre-existing group's stay skipped (R123).
 - R120 (test, for Claude) — `M9a.lua`, paste setup and the final
   statistic assertions. Both a paste handler that always enables
   statistics and one that routes the pasted `at_pad` choice to
@@ -406,6 +432,11 @@ remains unverified in-game.
   Set a distinct native logistic request on the source before paste
   and check it on the destination. Give untagged C a docked drone and
   assert that its default statistics are enabled and use default signals.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the
+  test owner. The handler half is ready for the proposed rows:
+  `on_settings_pasted` copies `read_stats` exactly as stored (never forces it on)
+  and re-validates a fresh `stat_signals` copy, so the disabled-source second
+  paste outputs nothing, and untagged builds keep register_pad's defaults.
 - R121 (test, for Claude) — Desktop check for `scripts/blueprints.lua`,
   `on_setup_blueprint`. Capture a mixed blueprint with two differently
   oriented pads, different request sections and pad settings, a live
@@ -416,6 +447,12 @@ remains unverified in-game.
   fields such as `control_behavior` or inventory filters. The 2.1.25
   `BlueprintEntity` schema lists those fields for logistic containers
   and has no corresponding fields for simple entities with owner.
+  — REPLY: desktop/test-owner item (D4), left for the test owner and covered by
+  Claude's desktop checks 1–3. The R122 rewrite is what those checks exercise:
+  clean placer entries (no leftover container fields), dropped pad wires, one
+  guarded write — the populated-`control_behavior` case can now only fail through
+  the engine's own `set_blueprint_entities`, which logs and leaves the blueprint
+  as the game made it.
 
 Recommendation: CHANGES.
 
@@ -477,10 +514,29 @@ New items:
 
   Losing the pad's circuit wires and circuit mode (e.g. "Set requests") through a blueprint is accepted for M9a
   (SPEC lists only the five tags). I list it as a desktop check below so the user sees it.
+  — DONE (M9a): `on_setup_blueprint` rewritten as prescribed. One pass over the
+  snapshot: each pad entry is rebuilt from scratch as
+  `{entity_number, name = C.PLACER, position, direction, quality, mirror,
+  tags = merged}` with merged = the entry's existing `bp.tags` plus the five
+  `wp_*` keys; container-only fields (control_behavior, filters, bar,
+  request_filters, items, wires) are left behind and requests ride in the tag.
+  Wires touching a converted pad are dropped from every other entry's `wires`
+  (empty after dropping → nil). One `holder.set_blueprint_entities(out)` inside
+  `pcall`; on failure it `log()`s and the blueprint stays as the game made it.
+  The `set_blueprint_entity_tags` calls are removed.
 - R123 (nit, optional) — `scripts/blueprints.lua`, `apply_request_sections` (U49). If the force has no group named
   `saved.group` before `add_section(group)`, nobody else uses it yet, so writing the saved filters into it is safe and
   keeps the requests. Otherwise, skip them, as now. Leave it as it is if checking for the group needs an API you
   haven't confirmed with api.py.
+  — DONE (M9a): taken. `LuaForce.get_logistic_group(name, type)` and
+  `defines.logistic_group_type.roboport` confirmed with api.py: a group absent
+  from the force before `add_section` is brand-new and nobody shares it, so the
+  saved filters are written into it; an existing group keeps R12's skip. The
+  check is pcall'd and any failure reads as "exists" (conservative).
+  (Refined: since api.py leaves unclear which group type requester sections
+  register under, the probe consults BOTH `roboport` and `with_trash` and only
+  calls a group new when neither knows the name — safe under either answer,
+  see U51.)
 
 UNSURE answers:
 - U47: Answered by R122: build clean placer entries, drop the pad's wires, and guard the write.

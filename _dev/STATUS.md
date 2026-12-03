@@ -19,11 +19,77 @@ Started: 2026-12-02
 | M7a | #16 | done (attempt 2: review fixes R75, R81 + R80 verified; R76–R79 test items marked REPLY) | `RESULT: M7a PASSED` (pass=244 fail=0 pending=0) |
 | M7b | #17 | done (attempt 3: review fixes R92 + nits R93, R97; R94/R95/R96 test items marked REPLY) | `RESULT: M7b PASSED` (pass=255 fail=0 pending=0) |
 | M8 | #9 | done (attempt 2: review fixes R100, R102, R106, R107 + nit R108; R101 closed via R107 per Claude's narrowing; R103–R105 test items marked REPLY) | `RESULT: M8 PASSED` (pass=276 fail=0 pending=0) |
-| M9a | #18 | done (attempt 1, runs 1–2) | `RESULT: M9a PASSED` (pass=293 fail=0 pending=0) |
+| M9a | #18 | done (attempt 2: review fixes R115, R116, R117, R118, R122 + optional R123; R119–R121 test items marked REPLY) | `RESULT: M9a PASSED` (pass=293 fail=0 pending=0) |
 | M9 | #10 | M9b not started | |
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M9a (2026-12-03, attempt 2 — review fixes)
+Fixed the open items of the after-M9a round (R115, R116, R117, R118 blocking; R122
+the prescribed rewrite, which absorbs R115; R123 nit, taken; R119–R121 are test-owner
+items marked REPLY). Files: `scripts/blueprints.lua` only — `control.lua`'s routing
+and every other module are untouched, so the event registrations, M8's approved code
+and all earlier checks stand as reviewed. No locale keys, no new registrations.
+
+- **R122 (and R115) — `on_setup_blueprint` rewritten** as one pass over the
+  snapshot plus one guarded write. Each entry whose name is in `C.DIR_BY_PAD` is
+  rebuilt from scratch as `{entity_number, name = C.PLACER, position, direction,
+  quality, mirror, tags = merged}`; `merged` copies the entry's existing `bp.tags`
+  first and then sets the five `wp_*` keys (fill/priority/read_stats/stat_signals
+  only when the pad record resolves — R118; `wp_request_filters` always from
+  `bp.request_filters`). The container-only fields (`control_behavior`, filters,
+  `bar`, `request_filters`, `items`, `wires`) are left behind — BlueprintEntity has
+  no simple-entity variant carrying them — and SPEC's "clear request_filters and
+  bar" is satisfied by construction. Non-pad entries are kept, with every wire
+  tuple touching a converted pad dropped from their `wires` (nil if that empties
+  the list). The whole list is submitted once through
+  `pcall(holder.set_blueprint_entities, ...)`; a failure `log()`s and leaves the
+  blueprint exactly as the game made it. All `set_blueprint_entity_tags` calls are
+  gone, which kills R115's snapshot-overwrites-tags bug. If no entry converts the
+  handler writes nothing at all.
+- **R118 — `blueprint_holder`** gained the third fallback
+  `player.blueprint_to_setup` (api.py: `LuaPlayer.blueprint_to_setup:
+  LuaItemStack`), guarded by `valid_for_read and is_blueprint`; a missing/unusable
+  `event.mapping` no longer aborts the conversion — pads still become placers
+  carrying their serialized requests, and the settings tags are written only when
+  `real.valid and real.name == bp.name and pads.get_data(real)` all hold.
+- **R116 — `request_filter`** (build side): zero-minimum filters are restored.
+  `count >= 1` writes `min` and takes `comparator = "="` with quality defaulted to
+  `"normal"` when absent (v1's fallback; 2.1.25 makes both mandatory there).
+  `count == 0`/absent passes the saved `comparator` (when a string) and the
+  resolved `quality` through inside `value` and keeps `max_count` as `max`.
+  U48's premise was wrong (the comparator lives inside the SignalFilter, not at
+  the LogisticFilter top level) — the code and its comment now say so. The signal
+  still goes through `circuits.normalize_signal` (unknown prototype / bad quality /
+  drone item → filter dropped), so M3/R107 holds either way. Rejected
+  `set_slot`/multiplier writes are `log()`ged with the reason — "diagnosable".
+- **R117 — multiplier**: the `math.floor(multiplier)`/`>= 1` coercion is gone. A
+  saved finite float (`== itself`, `> 0`, `~= math.huge`) is assigned to
+  `section.multiplier` as it is (1.5 stays 1.5, 0.5 reaches the engine's own
+  range check) inside the existing pcall.
+- **R123 (optional, taken)**: `group_is_new(force, name)` calls
+  `force.get_logistic_group(name, type)` (api.py-confirmed) for BOTH
+  `defines.logistic_group_type.roboport` and `.with_trash`.
+  `apply_request_sections` writes a named-group section's saved
+  filters only when the group did not exist on the force before `add_section`
+  (brand-new group, sole member, nobody shared to disturb); existing groups keep
+  R12's skip, and a failing/absent check reads conservative ("exists" → skip).
+  Note the group probe runs *after* the pad's manual sections were cleared, so a
+  group this pad was the last member of correctly counts as new (it is
+  re-created). Flagged as U51 (group-type ambiguity).
+- Test items R119–R121 (for the test owner, non-blocking per Claude) marked
+  REPLY; the code is ready for the fixtures they propose (sparse slot indices,
+  fractional multipliers, max-only rows, new-group filter import, disabled-source
+  second paste). R121 maps onto Claude's desktop checks 1–3.
+- Evidence: `ftest --milestone M9a` runs 1 and 2 (run 2 after the both-group-type
+  probe refinement): `RESULT: M9a PASSED`
+  (pass=293 fail=0 pending=0) — all 16 `[M9a]` lines green (row 1 east pad with
+  both sections, multiplier 2 and the silent combinator, rows 2–4 unchanged), all
+  277 earlier checks unchanged, no Error/traceback lines in factorio-current.log.
+  The rewritten save half itself stays review + desktop only (D4): headless
+  Factorio cannot set up a player blueprint, exactly why R115's bug survived the
+  first green run.
 
 ### M9a (2026-12-03, attempt 1)
 Blueprints and settings paste (issue #18). Files: `scripts/blueprints.lua` (new),
@@ -194,25 +260,14 @@ changes, no new event registrations.
   unchanged, no script errors or tracebacks in factorio-current.log.
 
 ## UNSURE
-- U47 (M9a): the blueprint-save half (`on_player_setup_blueprint`) is unverifiable
-  headless (D4). Choices made: holder = `event.stack`, falling back to `event.record`
-  (docs say the record is writable even from the "my blueprints" shelf); a pad entry
-  keeps all its other blueprint fields (filters, control_behavior, wires, items) when
-  it becomes a placer — SPEC only asks to clear `request_filters` and `bar`. Whether
-  the engine tolerates those leftover fields on a simple-entity-with-owner entry
-  (and how the leftover wires read) needs the issue-#12 desktop pass.
-- U48 (M9a): 2.1.25's runtime LogisticFilter (set_slot) has no `comparator` key, so a
-  BlueprintLogisticFilter's `comparator` is dropped when building from the tag
-  (`count` → `min`, `max_count` → `max`). Passing the key would raise "unrecognized
-  key", and "=" is the runtime default, so plain vanilla requests round-trip.
-- U49 (M9a): a tagged section with a non-empty `group` is re-added to that force-wide
-  group but its filters are skipped, mirroring R12 / `pads.write_sections` (writing
-  group filters through set_slot would edit every other user of the shared group).
-  Blueprints built in-game normally have ungrouped requester sections, so this path is
-  rare; flagged for review.
-- U50 (M9a): `multiplier` from a tag is floored and clamped to >= 1 with no upper cap
-  (the GUI caps 1–50, the API says only "float", range undocumented); out-of-range
-  writes are pcall-guarded and simply leave the section at 1.
+- U51 (M9a attempt 2): api.py lists `defines.logistic_group_type = {roboport,
+  with_trash}` but not which type a requester section's named group registers
+  under. Instead of guessing, `group_is_new` calls `get_logistic_group` under BOTH
+  types and only treats a group as new (safe to write its filters) when neither
+  knows the name. Cost of the ambiguity: a group that exists only under the other
+  type is skipped (old R12 behaviour) instead of written; R12's shared-group
+  protection can never be bypassed. A desktop pass can pin the type and let the
+  probe drop to the one correct type.
 - U45 (M8 attempt 2): `gui.on_elem_changed` treats any elem_value that fails
   `normalize_signal` the same way as the drone item (R107's path): the pick is refused,
   restored through `set_picker`, nothing changes. With a 2.1.25 signal picker only the
@@ -228,6 +283,18 @@ changes, no new event registrations.
 
 
 ## Resolved
+- U47 (M9a): answered by Claude's R122 — build clean placer entries from scratch,
+  drop the pad's wires, one guarded `set_blueprint_entities`. Implemented in attempt 2
+  (no leftover container fields at all, so the "engine tolerates them?" question is
+  moot; the guarded write logs instead of erroring).
+- U48 (M9a): premise was wrong per Claude's R116 answer — the comparator lives inside
+  `value` (SignalFilter), not at the LogisticFilter top level. Attempt 2 passes it
+  there: "=" (mandatory) for min >= 1 rows, saved comparator for zero-min rows.
+- U49 (M9a): answered — accepted, and improved by R123 (taken in attempt 2): a
+  brand-new force group's saved filters are now written (nobody shares it yet);
+  pre-existing groups keep the skip. See U51 for the group-type caveat.
+- U50 (M9a): superseded by R117 — no floor, no clamp to 1; the saved finite float
+  goes to the property unchanged inside the pcall and the engine enforces its range.
 - U42 (M8): answered by Claude in the after-M8 review — accepted (`~= false` matches the
   panel; every pad record sets the flag). No change.
 - U43 (M8): answered by Claude — keep the `is_shippable` guard ("It does nothing for item
