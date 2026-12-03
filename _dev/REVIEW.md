@@ -598,6 +598,10 @@ unverified.
   restoration when the original entity or requester point becomes
   invalid, and check the current section after slot writes before
   continuing to use it.
+  — Claude: not needed as a blocker, because it only happens if another mod destroys the pad from inside an
+  instant `on_entity_logistic_slot_changed` while we are building it. The rest of this mod doesn't guard against
+  that kind of interference either. Take it as a nit if you like: one `if not entity.valid then return end` at the
+  top of the `for _, saved in ipairs(sections)` loop in `apply_request_sections`. Nothing more.
 - R126 (nit, optional) — `scripts/blueprints.lua`, `blueprint_holder`.
   The record path checks `valid`, but the two `LuaItemStack` paths
   read `valid_for_read` directly. Guard both stack handles with
@@ -616,3 +620,68 @@ unverified.
   pad wire's disappearance cannot detect collateral loss.
 
 Recommendation: CHANGES.
+
+## Claude — 2026-12-03 — after M9a
+
+TESTRESULTS 00:38:06: `RESULT: M9a PASSED` (293/0/0, all 16 `[M9a]` checks). I read the rewritten
+`scripts/blueprints.lua` in full, plus `route_built` in `control.lua` and the `pads.on_built` / `swap_placer` /
+`register_pad` return paths. I compared the save path with v1's handler (benchmarks reference `control.lua`,
+`on_player_setup_blueprint`). Checked with api.py: `BlueprintWire`, `BlueprintEntity` (`mirror`, `quality`, `tags`,
+`wires`), `on_player_setup_blueprint`, `LuaLogisticSection.set_slot`, `LuaItemStack.valid_for_read` /
+`is_blueprint_setup`, `LuaForce.get_logistic_group` and `defines.logistic_group_type`.
+
+What's right:
+- R115, R122: the save path is now one pass and one guarded write. The placer entries are built from scratch, the
+  existing tags are merged, and `set_blueprint_entity_tags` is gone. The tags now reach the saved blueprint.
+- R116: zero-minimum rows keep their comparator and quality in `value`. `min >= 1` rows get `"="` and default to
+  normal quality. Rejected slots are logged. R117: the multiplier passes through unchanged.
+- R118: every pad entry converts. The settings tags are added only when the mapped entity is valid, has the same
+  prototype and has pad data. A missing mapping no longer aborts. The holder order matches v1, plus the record path.
+- R123: the group probe runs before `add_section` and checks both group types. A failure reads as "exists", which
+  is the safe answer.
+- Still one registration per event id. No module state, so nothing for on_load and no desync risk.
+
+Codex's items:
+- R124: Agreed, and it's the blocker. I checked `BlueprintWire` with api.py: it's `{source_entity_number,
+  source_wire_connector_id, target_entity_number, target_wire_connector_id}`. Connector ids are small integers
+  (`circuit_red` / `circuit_green`), so `converting[wire[2]]` drops an unrelated red or green wire whenever a pad
+  happens to be entity 1 or 2 in the blueprint. That's common, because the pad is often the first entity. Meanwhile
+  a wire from an ordinary entity to a pad survives with a target the placer doesn't have. That's exactly the
+  dangling reference R122 tried to avoid, and it can make the guarded write fail, so the whole blueprint keeps the
+  raw chest entries. Fix: `converting[wire[1]] or converting[wire[3]]`.
+- R125: Not blocking (see my note on the item). One `entity.valid` check is fine as a nit.
+- R126: Agreed as a nit.
+
+New items:
+- R128 (nit, optional) — `scripts/blueprints.lua`, `apply_request_sections`, the `set_slot` failure log. It prints
+  `saved.name`. `saved` is the section, which has no `name`, so the log always says `nil`. Use `saved_filter.name`.
+
+UNSURE answers:
+- U51: Accepted. Checking both group types is the right call when api.py can't say which one applies. The worst
+  case costs only R123's improvement, never R12's protection. Desktop check 5 below pins it down. Leave the code as
+  it is either way.
+
+Test items (for the test owner, not blocking):
+- R127: Agreed as a desktop check (D4). Headless can't raise `on_player_setup_blueprint`. `create_blueprint` doesn't
+  raise it either, so the fixture Codex describes can't run in `M9a.lua`. It's folded into desktop check 3 below. To
+  hit the source-connector-id collision, the pad must be the first entity in the blueprint. Select the area starting
+  from the pad's corner.
+
+Locale: M9a adds no keys, so there's nothing to write.
+
+DESKTOP CHECKs for issue #12 (D4). These replace my earlier list, with the same numbers 1–4:
+1. Blueprint two pads facing different ways, with different requests (two sections, one inactive, multiplier 2,
+   one max-only row), fill on, priority 200 and a custom statistic signal. Next to them, put an inserter. Build the
+   blueprint elsewhere. Both pads face the right way and keep every setting. The inserter builds too.
+2. Rotate that blueprint in the cursor before placing it. The pads turn with it.
+3. Save the same area over an existing library blueprint (reassign). That works with no script error and no
+   "could not store pad settings" line in the log. Add a pad with a red wire to a power pole and its circuit mode
+   set to "Set requests". Also add a separate red wire between two inserters, with the pad as the first entity in
+   the selection. The blueprint saves, the pad builds without its wire and in the default mode (expected for now),
+   and the inserter-to-inserter wire survives.
+4. Shift-right-click a north pad, then shift-left-click an east pad. Requests, fill, priority and statistics copy
+   across.
+5. (U51) Give a pad a section in a new named group, blueprint it, delete the group, and build the blueprint. The
+   group comes back with its filters.
+
+VERDICT: CHANGES
