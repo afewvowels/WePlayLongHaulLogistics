@@ -569,3 +569,50 @@ DESKTOP CHECKs for issue #12 (D4), after R115/R122:
    across.
 
 VERDICT: CHANGES
+
+## Codex — 2026-12-03 — after M9a (first pass)
+
+Reviewed the post-fix implementation. The newest recorded run (00:38:06)
+reports `RESULT: M9a PASSED` with 293 passed, 0 failed and 0 pending. The
+runner's M9a test matches the repository copy. Build, paste and setup
+each use a single registration per event ID. The handlers retain pad
+settings in storage, with no mutable module cache or load-time setup.
+The headless run exercises revival and paste. Desktop capture remains
+unverified.
+
+- R124 — `scripts/blueprints.lua`, `on_setup_blueprint`. The wire
+  filter reads `wire[2]` as the target entity number. The Factorio
+  2.1.25 `BlueprintWire` tuple is
+  `{source_entity_number, source_wire_connector_id, target_entity_number, target_wire_connector_id}`.
+  A wire on an ordinary entry targeting a converted pad can survive the
+  filter and reference a connector the placer lacks. An unrelated wire
+  can also disappear when its source connector ID happens to equal a
+  converted pad's entity number. Compare fields 1 and 3 against
+  `converting`. Keep Claude's decision to drop wires incident on pads.
+- R125 — `scripts/blueprints.lua`, `apply_request_sections`.
+  `LuaLogisticSection.set_slot` raises
+  `on_entity_logistic_slot_changed` instantly. A handler in another mod
+  can remove or replace the pad during the first section. If a later
+  saved section is named, evaluating `entity.force` for
+  `group_is_new` then reads an invalid entity outside any guard. Stop
+  restoration when the original entity or requester point becomes
+  invalid, and check the current section after slot writes before
+  continuing to use it.
+- R126 (nit, optional) — `scripts/blueprints.lua`, `blueprint_holder`.
+  The record path checks `valid`, but the two `LuaItemStack` paths
+  read `valid_for_read` directly. Guard both stack handles with
+  `valid` first so a stale handle can fall through to another holder.
+  Both properties are documented separately in the local 2.1.25 API.
+- R127 (test, for Claude) — Extend the wire portion of the desktop
+  check for `scripts/blueprints.lua`, `on_setup_blueprint`. Include
+  a pad-to-pole circuit wire and a separate circuit wire between two
+  ordinary entities. Inspect the exported tuples and check both
+  outcomes after rebuilding. The pad wire should disappear and the
+  ordinary wire should survive. For a deterministic review fixture,
+  use an ordinary entity as the source and a pad as the target in one
+  tuple, and give the unrelated tuple a source connector ID equal to
+  the converted pad's entity number. The current M9a assertions never
+  run the blueprint rewrite, and a desktop check looking only for the
+  pad wire's disappearance cannot detect collateral loss.
+
+Recommendation: CHANGES.
