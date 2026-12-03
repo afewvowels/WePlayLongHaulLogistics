@@ -19,10 +19,60 @@ Started: 2026-12-02
 | M7a | #16 | done (attempt 2: review fixes R75, R81 + R80 verified; R76–R79 test items marked REPLY) | `RESULT: M7a PASSED` (pass=244 fail=0 pending=0) |
 | M7b | #17 | done (attempt 3: review fixes R92 + nits R93, R97; R94/R95/R96 test items marked REPLY) | `RESULT: M7b PASSED` (pass=255 fail=0 pending=0) |
 | M8 | #9 | done (attempt 2: review fixes R100, R102, R106, R107 + nit R108; R101 closed via R107 per Claude's narrowing; R103–R105 test items marked REPLY) | `RESULT: M8 PASSED` (pass=276 fail=0 pending=0) |
-| M9 | #10 | not started | |
+| M9a | #18 | done (attempt 1, runs 1–2) | `RESULT: M9a PASSED` (pass=293 fail=0 pending=0) |
+| M9 | #10 | M9b not started | |
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M9a (2026-12-03, attempt 1)
+Blueprints and settings paste (issue #18). Files: `scripts/blueprints.lua` (new),
+`scripts/pads.lua` (pads.on_built / swap_placer now *return* the registered pad record —
+no behaviour change), `control.lua` (the five build registrations go through one
+`route_built` wrapper that also calls blueprints; two new event registrations:
+`on_player_setup_blueprint`, `on_entity_settings_pasted`). No locale keys, no prototype
+or settings changes, no new nth_tick intervals (rule 7 holds: one handler per event id).
+
+- **Building**: every build/revive event carries `tags` (2.1.25: `on_built_entity`,
+  `on_robot_built_entity`, `on_space_platform_built_entity`, `script_raised_revive` —
+  not `script_raised_built`, which has no tags field). `route_built` takes the record
+  `pads.on_built` now returns and hands it the raw tags: `wp_fill` (Lua truthiness),
+  `wp_priority` (number, floored, clamped 0–255 like `dispatcher.set_priority`),
+  `wp_read_stats` (Lua truthiness), `wp_stat_signals` (REPLACES all four choices, each
+  through `circuits.normalize_signal` — same R106 validation and R107 drone-item
+  rejection as remote `set_stats`), and `wp_request_filters` (BlueprintLogisticSections
+  shape): all manual sections of the fresh pad are removed and the saved ones re-added
+  in order with their filters, `multiplier` and `active` flag (clear-then-rewrite as
+  `pads.write_sections` does for rotation). Each filter's signal goes through
+  `normalize_signal` (unknown prototype / bad quality / the drone item → the filter is
+  dropped, so a blueprint can never put a drone request on a pad, SPEC M3), `count` →
+  `min`, `max_count` → `max`. `trash_not_requested` is applied when boolean. Without
+  tags the M2 defaults stand (row 3). Section writes are pcall-guarded: a hand-made
+  bad tag costs that section, not the build.
+- **Copy-paste**: `on_entity_settings_pasted` copies `fill`, `priority`, `read_stats`
+  and a fresh plain `stat_signals` table (re-validated, so D never aliases S's table)
+  from source to destination; both ends must resolve to registered pads, and the game
+  itself carries the logistic requests and circuit settings.
+- **Saving** (`on_player_setup_blueprint`, review + desktop only per D4): holder is
+  `event.stack` when it is a blueprint, else `event.record` (the docs say the record
+  being reassigned is writable even from the "my blueprints" shelf). For each entry
+  whose name is a pad prototype, `event.mapping.get()` (entity_number → real entity)
+  resolves the storage record; the entry gets
+  `set_blueprint_entity_tags{wp_fill, wp_priority, wp_read_stats, wp_stat_signals,
+  wp_request_filters = bp.request_filters (as the blueprint stored them)}`, becomes the
+  placer with the pad's direction, and its `request_filters` and `bar` are cleared;
+  then `set_blueprint_entities(entities)` writes the set back. The pads themselves are
+  untouched.
+- Review items: the after-M8 round is APPROVED with no open blockers. R109 (sort the
+  fingerprint keys) is Claude's optional nit; left undone deliberately — circuits.lua is
+  an approved M8 file and a write-order change there could churn M8's passing checks
+  without fixing anything the SPEC requires. R110/R111 are closed by Claude's rulings,
+  R103–R105/R112–R114 are test-owner items.
+- Evidence: `ftest --milestone M9a` run 1 and run 2 (after the item/fluid type guard):
+  `RESULT: M9a PASSED` (pass=293 fail=0 pending=0) — all 16 `[M9a]` lines green (row 1
+  tagged east pad incl. both sections and the silent combinator, row 2 tagged signals
+  only, row 3 defaults, row 4 paste + pasted statistics on the wire), all 277 earlier
+  checks unchanged, no script errors or tracebacks in factorio-current.log.
 
 ### M8 (2026-12-02, attempt 2 — review fixes)
 Fixed the open items from the M8 review round (R100, R102, R106, R107 blocking; R108 nit,
@@ -144,6 +194,25 @@ changes, no new event registrations.
   unchanged, no script errors or tracebacks in factorio-current.log.
 
 ## UNSURE
+- U47 (M9a): the blueprint-save half (`on_player_setup_blueprint`) is unverifiable
+  headless (D4). Choices made: holder = `event.stack`, falling back to `event.record`
+  (docs say the record is writable even from the "my blueprints" shelf); a pad entry
+  keeps all its other blueprint fields (filters, control_behavior, wires, items) when
+  it becomes a placer — SPEC only asks to clear `request_filters` and `bar`. Whether
+  the engine tolerates those leftover fields on a simple-entity-with-owner entry
+  (and how the leftover wires read) needs the issue-#12 desktop pass.
+- U48 (M9a): 2.1.25's runtime LogisticFilter (set_slot) has no `comparator` key, so a
+  BlueprintLogisticFilter's `comparator` is dropped when building from the tag
+  (`count` → `min`, `max_count` → `max`). Passing the key would raise "unrecognized
+  key", and "=" is the runtime default, so plain vanilla requests round-trip.
+- U49 (M9a): a tagged section with a non-empty `group` is re-added to that force-wide
+  group but its filters are skipped, mirroring R12 / `pads.write_sections` (writing
+  group filters through set_slot would edit every other user of the shared group).
+  Blueprints built in-game normally have ungrouped requester sections, so this path is
+  rare; flagged for review.
+- U50 (M9a): `multiplier` from a tag is floored and clamped to >= 1 with no upper cap
+  (the GUI caps 1–50, the API says only "float", range undocumented); out-of-range
+  writes are pcall-guarded and simply leave the section at 1.
 - U45 (M8 attempt 2): `gui.on_elem_changed` treats any elem_value that fails
   `normalize_signal` the same way as the drone item (R107's path): the pick is refused,
   restored through `set_picker`, nothing changes. With a 2.1.25 signal picker only the

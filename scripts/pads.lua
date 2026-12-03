@@ -131,7 +131,9 @@ local function swap_placer(placer, player_index)
     player = player_index or last_user,
     create_build_effect_smoke = false,
   })
-  if pad then pads.register_pad(pad) end
+  -- M9a: the caller hands these records to blueprints.on_pad_built, so the swap's
+  -- result travels back out of pads.on_built.
+  if pad then return pads.register_pad(pad) end
 end
 
 local function count_for_force(force)
@@ -189,6 +191,8 @@ local function pad_limit_hit(entity, event)
   return limit > 0 and count_for_force(entity.force) >= limit, limit
 end
 
+-- Returns the pad record when this event registered a pad (nil on refusals and on
+-- entities that are not ours), so control.lua can apply M9a's blueprint tags to it.
 function pads.on_built(event)
   local entity = event.entity
   if not (entity and entity.valid) then return end
@@ -198,7 +202,7 @@ function pads.on_built(event)
       refuse_pad(entity, event, limit)
       return
     end
-    swap_placer(entity, event.player_index)
+    return swap_placer(entity, event.player_index)
   elseif pads.is_pad(entity) and not pads.get_data(entity) then
     -- A pad prototype built directly (editor, script) registers too. It bypasses the
     -- placer, so the limit applies to it here as well (R8).
@@ -206,7 +210,7 @@ function pads.on_built(event)
       refuse_pad(entity, event, limit)
       return
     end
-    pads.register_pad(entity)
+    return pads.register_pad(entity)
   end
 end
 

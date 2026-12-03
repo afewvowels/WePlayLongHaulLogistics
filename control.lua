@@ -10,6 +10,7 @@ local dispatcher = require("scripts.dispatcher")
 local rebalancing = require("scripts.rebalancing")
 local gui = require("scripts.gui")
 local circuits = require("scripts.circuits")
+local blueprints = require("scripts.blueprints")
 local mod_remote = require("scripts.remote")
 
 -- Create the storage tables from SPEC "Storage" if they are missing. Idempotent so
@@ -45,6 +46,14 @@ script.on_event(defines.events.on_tick, flights.on_tick)
 
 -- Building and removing pads (M2) ---------------------------------------------------
 -- All five build events swap the placer for a pad / register directly built pads.
+-- M9a (issue #18): the same handler then dresses the fresh pad in the build event's
+-- blueprint tags (fill, priority, statistics, request sections). Tags are nil for
+-- plain and script-raised builds, which keep the register_pad defaults. Still one
+-- registration per event id (rule 7).
+local function route_built(event)
+  local data = pads.on_built(event)
+  if data then blueprints.on_pad_built(data, event.tags) end
+end
 for _, event in ipairs({
   defines.events.on_built_entity,
   defines.events.on_robot_built_entity,
@@ -52,8 +61,14 @@ for _, event in ipairs({
   defines.events.script_raised_built,
   defines.events.script_raised_revive,
 }) do
-  script.on_event(event, pads.on_built, pads.BUILD_FILTER)
+  script.on_event(event, route_built, pads.BUILD_FILTER)
 end
+
+-- M9a (issue #18): saving turns the pads in a blueprint into tagged placers, and
+-- copy-paste between two pads carries fill, priority and the statistics settings.
+-- First (and only) registrations for these two event ids (rule 7).
+script.on_event(defines.events.on_player_setup_blueprint, blueprints.on_setup_blueprint)
+script.on_event(defines.events.on_entity_settings_pasted, blueprints.on_settings_pasted)
 
 -- Mined pads hand their docked drones and runway cargo to the mining buffer (M3 fills
 -- this in); a pad that dies spills them; on_object_destroyed drops the storage entry
