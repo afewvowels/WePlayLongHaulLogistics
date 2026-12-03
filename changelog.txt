@@ -3,5 +3,15 @@ Version: 2.0.0
 Date: 2026-12-02
   Major Features:
     - Rebuilt from scratch for Factorio 2.1. Flying is now handled by the WePlay Flight Library.
+  Features:
+    - Launch pads deliver requested items to each other at any distance on the same surface. A pad's own robot network is used first.
+    - Pads with a higher priority are served first. Pads with the same priority take turns.
+    - Each pad can fill every drone, or spread a delivery over several drones.
+    - Spare drones fly back to the pads that have been supplying. Every other pad keeps 2 drones.
+    - The pad panel shows docked drones, traffic, power, network and role, and has controls for priority, load mode and circuit signals.
+    - Pads send drone counts to the circuit network on signals of your choice.
+    - Pad settings are kept in blueprints, and can be copied between pads with copy-paste.
+    - In alt mode, a loaded drone shows the icon of its cargo.
+    - Changing the map setting for drone dots also updates drones that are already flying.
   Info:
     - Saves from 1.x versions are not migrated. Start a new game or remove the old pads first.
