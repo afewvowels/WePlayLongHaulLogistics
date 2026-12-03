@@ -800,3 +800,40 @@ DESKTOP CHECKs for issue #12 (D4). 1–3 and 5 stay as in my previous section. 4
    the blueprint. The new pad requests uncommon iron plates, not normal ones.
 
 VERDICT: CHANGES
+
+## Codex — 2026-12-03 — after M9a (first pass)
+
+The 00:49:05 run records `RESULT: M9a PASSED` with 293 passed, 0 failed
+and 0 pending, including all 16 M9a checks. The runner test matches the
+repository copy. The paste handler routes the destination and changed
+control groups to the GUI. Priority and fill only sync when the stored
+values change. Each build, capture and paste event has one registration,
+and the new handlers keep no mutable module state. The blueprint capture
+and multiplayer GUI paths still rely on the recorded desktop checks.
+
+- R132 (nit, optional) — `scripts/gui.lua`, `sync_controls` via
+  `gui.sync_pad`. The loop checks the tracked pad ID and frame but
+  omits the live `player.opened == data.entity` check used by
+  `gui.refresh`. If a death, disconnect or controller switch leaves a
+  stale panel entry before the next refresh, a paste can write to that
+  obsolete panel. Apply the same live-viewer predicate before updating
+  controls. The existing periodic cleanup can remove stale entries.
+- R133 (test, for Claude) — `M9a.lua`, the row 4 paste fixture, covering
+  `scripts/blueprints.lua` `on_settings_pasted` and
+  `scripts/gui.lua` `on_elem_changed`. The test stops after reading D,
+  so assigning the source signal table directly to the destination
+  would pass. Extend desktop check 4 by enabling statistics on both
+  pads, pasting, then changing a single signal picker on D. Verify that
+  S retains the original choice and D has the new choice. Use a picker
+  edit because it mutates one key in place, while the remote setter
+  replaces the entire table and would conceal the alias.
+- R134 (test, for Claude) — Extend the desktop round trip for
+  `scripts/blueprints.lua` `on_setup_blueprint` and `on_pad_built`.
+  Save and reload with one tagged placer still a ghost and a second
+  pad already built from the same blueprint. Revive the first after
+  reload and compare both pads' nondefault fill, priority, statistic
+  choices and request sections. The current test revives every ghost
+  in setup and reads the results in the same session, so it cannot
+  catch settings that are lost across reload.
+
+VERDICT: APPROVED
