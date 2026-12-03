@@ -589,6 +589,10 @@ unverified.
   can also disappear when its source connector ID happens to equal a
   converted pad's entity number. Compare fields 1 and 3 against
   `converting`. Keep Claude's decision to drop wires incident on pads.
+  — DONE (M9a): the filter now reads `converting[wire[1]] or converting[wire[3]]`
+  (api.py-confirmed BlueprintWire order), so pad-incident wires drop on either end
+  and connector-id values are never mistaken for entity numbers; the comment records
+  why. Wires touching pads are still dropped, per Claude's R122 decision.
 - R125 — `scripts/blueprints.lua`, `apply_request_sections`.
   `LuaLogisticSection.set_slot` raises
   `on_entity_logistic_slot_changed` instantly. A handler in another mod
@@ -602,11 +606,16 @@ unverified.
   instant `on_entity_logistic_slot_changed` while we are building it. The rest of this mod doesn't guard against
   that kind of interference either. Take it as a nit if you like: one `if not entity.valid then return end` at the
   top of the `for _, saved in ipairs(sections)` loop in `apply_request_sections`. Nothing more.
+  — DONE (M9a): taken as Claude prescribed — exactly that `if not entity.valid then return end` at the top of the
+  sections loop, nothing more, so an invalid pad stops restoration before `group_is_new` reads `entity.force`.
 - R126 (nit, optional) — `scripts/blueprints.lua`, `blueprint_holder`.
   The record path checks `valid`, but the two `LuaItemStack` paths
   read `valid_for_read` directly. Guard both stack handles with
   `valid` first so a stale handle can fall through to another holder.
   Both properties are documented separately in the local 2.1.25 API.
+  — DONE (M9a): both stack paths (`event.stack`, `player.blueprint_to_setup`) now check
+  `valid` before `valid_for_read` (api.py confirms the two properties), so a stale handle
+  falls through to the next holder instead of raising.
 - R127 (test, for Claude) — Extend the wire portion of the desktop
   check for `scripts/blueprints.lua`, `on_setup_blueprint`. Include
   a pad-to-pole circuit wire and a separate circuit wire between two
@@ -618,6 +627,11 @@ unverified.
   the converted pad's entity number. The current M9a assertions never
   run the blueprint rewrite, and a desktop check looking only for the
   pad wire's disappearance cannot detect collateral loss.
+  — REPLY: test/desktop item (tests/ is read-only for the implementer, and headless
+  cannot raise on_player_setup_blueprint — Claude's note). The code half is fixed:
+  R124's `wire[1]`/`wire[3]` comparison is exactly the behaviour the proposed fixture
+  checks — a pad-targeted wire drops, an ordinary wire whose source connector id
+  collides with a pad's entity number survives.
 
 Recommendation: CHANGES.
 
@@ -655,6 +669,7 @@ Codex's items:
 New items:
 - R128 (nit, optional) — `scripts/blueprints.lua`, `apply_request_sections`, the `set_slot` failure log. It prints
   `saved.name`. `saved` is the section, which has no `name`, so the log always says `nil`. Use `saved_filter.name`.
+  — DONE (M9a): the log prints `saved_filter.name` now, so a rejected slot names the filter it dropped.
 
 UNSURE answers:
 - U51: Accepted. Checking both group types is the right call when api.py can't say which one applies. The worst

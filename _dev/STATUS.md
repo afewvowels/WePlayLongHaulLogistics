@@ -19,11 +19,49 @@ Started: 2026-12-02
 | M7a | #16 | done (attempt 2: review fixes R75, R81 + R80 verified; R76–R79 test items marked REPLY) | `RESULT: M7a PASSED` (pass=244 fail=0 pending=0) |
 | M7b | #17 | done (attempt 3: review fixes R92 + nits R93, R97; R94/R95/R96 test items marked REPLY) | `RESULT: M7b PASSED` (pass=255 fail=0 pending=0) |
 | M8 | #9 | done (attempt 2: review fixes R100, R102, R106, R107 + nit R108; R101 closed via R107 per Claude's narrowing; R103–R105 test items marked REPLY) | `RESULT: M8 PASSED` (pass=276 fail=0 pending=0) |
-| M9a | #18 | done (attempt 2: review fixes R115, R116, R117, R118, R122 + optional R123; R119–R121 test items marked REPLY) | `RESULT: M9a PASSED` (pass=293 fail=0 pending=0) |
+| M9a | #18 | done (attempt 3: review fixes R124 + nits R125, R126, R128; R127 test item marked REPLY) | `RESULT: M9a PASSED` (pass=293 fail=0 pending=0) |
 | M9 | #10 | M9b not started | |
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M9a (2026-12-03, attempt 3 — review fixes)
+Fixed the open items of the second after-M9a round (Codex first pass: R124 blocker,
+R125/R126 nits; Claude: R128 nit, and rulings that R125 collapses to one `entity.valid`
+line and R127 is a desktop/test-owner item). Files: `scripts/blueprints.lua` only.
+No new registrations, no locale keys, no other module touched.
+
+- **R124 (blocker) — `on_setup_blueprint` wire filter**: the tuple test now reads
+  `converting[wire[1]] or converting[wire[3]]`. Verified with api.py: the 2.1.25
+  `BlueprintWire` concept is `{source_entity_number, source_wire_connector_id,
+  target_entity_number, target_wire_connector_id}`, so the old `wire[2]` read a
+  connector id (small ints 1/2) as an entity number — an unrelated red/green wire
+  died whenever a pad was blueprint entity 1 or 2 (pads are often first), while a
+  wire *targeting* a pad survived with a connector the placer lacks, which could
+  make the single guarded `set_blueprint_entities` write fail and leave the whole
+  blueprint with raw chest entries. Both entity-number fields are compared now;
+  pad-incident wires are still dropped per Claude's R122 decision.
+- **R125 (nit, Claude's exact one-line form)** — `apply_request_sections`:
+  `if not entity.valid then return end` at the top of the
+  `for _, saved in ipairs(sections)` loop. `set_slot` raises
+  `on_entity_logistic_slot_changed` instantly (api.py confirms), so another mod
+  could destroy the pad mid-loop and `group_is_new(entity.force, …)` would then
+  read an invalid entity outside any guard. Nothing more, as Claude prescribed.
+- **R126 (nit)** — `blueprint_holder`: both `LuaItemStack` paths (`event.stack`,
+  `player.blueprint_to_setup`) check `valid` before `valid_for_read` (api.py
+  documents the two properties separately), so a stale handle falls through to the
+  next holder instead of raising.
+- **R128 (nit)** — the `set_slot` failure log prints `saved_filter.name` (the
+  filter's signal name); `saved` is the section and has no `name`, so the old line
+  always logged `nil`.
+- **R127** (test/desktop item for the test owner) marked REPLY; headless cannot
+  raise `on_player_setup_blueprint` (Claude's own note), and the R124 fix is
+  exactly the behaviour the proposed fixture checks.
+- Evidence: `ftest --milestone M9a` run after the fixes: `RESULT: M9a PASSED`
+  (pass=293 fail=0 pending=0) — all 16 `[M9a]` checks green, all 277 earlier
+  checks unchanged, no script errors or tracebacks in factorio-current.log.
+  The save half itself remains review + desktop only (D4); Claude's desktop
+  checks 1–5 stand.
 
 ### M9a (2026-12-03, attempt 2 — review fixes)
 Fixed the open items of the after-M9a round (R115, R116, R117, R118 blocking; R122
@@ -260,14 +298,6 @@ changes, no new event registrations.
   unchanged, no script errors or tracebacks in factorio-current.log.
 
 ## UNSURE
-- U51 (M9a attempt 2): api.py lists `defines.logistic_group_type = {roboport,
-  with_trash}` but not which type a requester section's named group registers
-  under. Instead of guessing, `group_is_new` calls `get_logistic_group` under BOTH
-  types and only treats a group as new (safe to write its filters) when neither
-  knows the name. Cost of the ambiguity: a group that exists only under the other
-  type is skipped (old R12 behaviour) instead of written; R12's shared-group
-  protection can never be bypassed. A desktop pass can pin the type and let the
-  probe drop to the one correct type.
 - U45 (M8 attempt 2): `gui.on_elem_changed` treats any elem_value that fails
   `normalize_signal` the same way as the drone item (R107's path): the pick is refused,
   restored through `set_picker`, nothing changes. With a 2.1.25 signal picker only the
@@ -283,6 +313,10 @@ changes, no new event registrations.
 
 
 ## Resolved
+- U51 (M9a attempt 2): answered by Claude in the second after-M9a round — accepted,
+  "checking both group types is the right call... Leave the code as it is either way."
+  Desktop check 5 (his new one) pins which group type requester sections register
+  under; until then the both-type probe stays.
 - U47 (M9a): answered by Claude's R122 — build clean placer entries from scratch,
   drop the pad's wires, one guarded `set_blueprint_entities`. Implemented in attempt 2
   (no leftover container fields at all, so the "engine tolerates them?" question is

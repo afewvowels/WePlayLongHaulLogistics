@@ -133,6 +133,11 @@ local function apply_request_sections(entity, tag)
       if section and section.is_manual then point.remove_section(i) end
     end
     for _, saved in ipairs(sections) do
+      -- R125 (Claude's one-line form): set_slot raises on_entity_logistic_slot_changed
+      -- instantly, so another mod's handler can destroy or replace this pad mid-loop.
+      -- Stop restoring rather than read entity.force for group_is_new on an invalid
+      -- entity (unguarded).
+      if not entity.valid then return end
       if type(saved) == "table" then
         local group = type(saved.group) == "string" and saved.group ~= "" and saved.group or nil
         local write_filters = (not group) or group_is_new(entity.force, group)
@@ -160,7 +165,8 @@ local function apply_request_sections(entity, tag)
                 if type(index) ~= "number" or index < 1 or index ~= index then index = slot end
                 local fok, ferr = pcall(function() section.set_slot(math.floor(index), filter) end)
                 if not fok then
-                  log("wp-long-haul: rejected request filter " .. tostring(saved.name)
+                  -- R128: `saved` is the section (it has no name); the filter's own name goes in the log.
+                  log("wp-long-haul: rejected request filter " .. tostring(saved_filter.name)
                     .. " in slot " .. tostring(index) .. ": " .. tostring(ferr))
                 end
               end
@@ -216,14 +222,18 @@ end
 -- player.blueprint_to_setup while the setup is still open (api.py: LuaPlayer
 -- .blueprint_to_setup: LuaItemStack).
 local function blueprint_holder(event)
+  -- R126: both LuaItemStack paths check `valid` before `valid_for_read` — the
+  -- properties are documented separately (valid is true for a blank stack whose
+  -- holder is alive), so a stale handle raises on valid_for_read instead of
+  -- falling through to the next holder.
   local stack = event.stack
-  if stack and stack.valid_for_read and stack.is_blueprint then return stack end
+  if stack and stack.valid and stack.valid_for_read and stack.is_blueprint then return stack end
   local record = event.record
   if record and record.valid and record.type == "blueprint" then return record end
   local player = event.player_index and game.get_player(event.player_index)
   if player then
     local to_setup = player.blueprint_to_setup
-    if to_setup and to_setup.valid_for_read and to_setup.is_blueprint then return to_setup end
+    if to_setup and to_setup.valid and to_setup.valid_for_read and to_setup.is_blueprint then return to_setup end
   end
   return nil
 end
@@ -300,11 +310,16 @@ function blueprints.on_setup_blueprint(event)
     else
       -- Ordinary entry: keep it, minus every wire whose source or target is a
       -- converted pad (those references cannot survive the conversion).
+      -- R124: BlueprintWire is {source_entity_number, source_wire_connector_id,
+      -- target_entity_number, target_wire_connector_id} — the entity numbers live
+      -- in fields 1 and 3. Field 2 is a small connector id, so testing it dropped
+      -- unrelated wires whenever a pad was blueprint entity 1 or 2, and let a wire
+      -- targeting a pad through with a connector the placer does not have.
       if type(bp.wires) == "table" then
         local kept = {}
         local dropped = false
         for _, wire in pairs(bp.wires) do
-          if type(wire) == "table" and (converting[wire[1]] or converting[wire[2]]) then
+          if type(wire) == "table" and (converting[wire[1]] or converting[wire[3]]) then
             dropped = true
           else
             kept[#kept + 1] = wire
