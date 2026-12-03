@@ -107,7 +107,7 @@
     },
     "M8": {
       "title": "circuit network (issue #9 \u00b7 tests: junior \u00b7 `scripts/circuits.lua`)",
-      "phase": "review",
+      "phase": "fix_review",
       "attempts": 1,
       "review_rounds": 1,
       "escalations": 0,
@@ -246,6 +246,9 @@
     }
   },
   "events": [
+    "2026-12-03 00:01  M8: junior exited 0; orchestrator ftest -> RESULT: M8 PASSED",
+    "2026-12-02 23:54  M8: junior attempt 1/5 (fixing review items)",
+    "2026-12-02 23:54  M8: VERDICT CHANGES",
     "2026-12-02 23:51  M8: codex first pass recommends CHANGES",
     "2026-12-02 23:50  M8: review round 1 by codex then claude",
     "2026-12-02 23:50  M8: junior exited 0; orchestrator ftest -> RESULT: M8 PASSED",
@@ -322,9 +325,6 @@
     "2026-12-02 22:21  M7a: test validation passed",
     "2026-12-02 22:07  M7a: test-writer (junior) attempt 1",
     "2026-12-02 22:07  M7a: the test has no [M7a] checks yet - the test-writer goes first",
-    "2026-12-02 22:07  run started (M0 to M7b)",
-    "2026-12-02 22:07  new milestone(s) from SPEC.md: M7a, M7b",
-    "2026-12-02 22:07  milestone(s) no longer in SPEC.md, dropped: M7",
-    "2026-12-02 21:58  finished the requested range (M0 to M6)"
+    "2026-12-02 22:07  run started (M0 to M7b)"
   ]
 }

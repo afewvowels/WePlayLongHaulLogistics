@@ -11,6 +11,9 @@
 -- read_stats off the combinator outputs nothing.
 -- Values are written only when they change: the pad remembers the last fingerprint it
 -- wrote, so anything else sitting on the wire is left alone until our own numbers move.
+-- Setting changes never drop that fingerprint (R100): only an output that actually
+-- differs from what was last written (or a replaced combinator, pads.ensure_companions)
+-- causes a write.
 -- SPEC rule 7: this module never registers events; control.lua routes them here.
 -- All state lives in storage (data.signal_cache on the pad record).
 
@@ -53,23 +56,84 @@ local function stat_values(data, network_total)
   }
 end
 
+-- SignalID validation and normalisation (R102, R106, R107, R108) -------------------------
+
+-- SignalIDType (2.1.25: "item" | "fluid" | "virtual" | "entity" | "recipe" |
+-- "space-location" | "asteroid-chunk" | "quality") -> the runtime prototype registry
+-- (api.py LuaPrototypes) the signal's `name` must exist in. An unknown type, a name the
+-- registry does not have, or a quality outside prototypes.quality makes the whole entry
+-- invalid, which means "no signal" for that statistic (R106) — one bad remote call must
+-- not brick the save by erroring in the 30-tick handler every pass.
+local SIGNAL_REGISTRIES = {
+  item = "item",
+  fluid = "fluid",
+  virtual = "virtual_signal",
+  entity = "entity",
+  recipe = "recipe",
+  ["space-location"] = "space_location",
+  ["asteroid-chunk"] = "asteroid_chunk",
+  quality = "quality",
+}
+
+-- QualityID forms: a prototype name, or a LuaQualityPrototype (R102 — the picker and
+-- remote callers may hand either). Numbers and anything without a string `name` that is
+-- not in prototypes.quality are invalid (R106's `quality = 3` example).
+local function quality_name(quality)
+  if type(quality) == "string" then
+    return prototypes.quality[quality] and quality or nil
+  end
+  if type(quality) == "table" or type(quality) == "userdata" then
+    local name = quality.name
+    if type(name) == "string" and prototypes.quality[name] then return name end
+  end
+  return nil
+end
+
+-- One normalised SignalID per choice: {type = SignalIDType, name = string, quality =
+-- prototype name or nil}, used for the fingerprint key AND the filter value (R108 — in
+-- 2.x any signal can carry a quality, so keeping quality only for items made a virtual
+-- picked at rare emit as normal and collapsed two distinct choices onto one identity).
+-- Returns nil for anything that must not become an output: an invalid SignalID (R106) or
+-- the drone item in any quality (R107 — the combinator sits on the pad's own network, and
+-- a drone-item choice would make a "Set requests" pad ask its bots to deliver drones,
+-- breaking SPEC M3).
+function circuits.normalize_signal(signal)
+  if type(signal) ~= "table" then return nil end
+  -- api.py SignalID: an item signal reads `type = nil`.
+  local kind = signal.type or "item"
+  local registry = SIGNAL_REGISTRIES[kind]
+  if not registry then return nil end
+  local name = signal.name
+  if type(name) ~= "string" then return nil end
+  if not prototypes[registry][name] then return nil end
+  local quality
+  if signal.quality ~= nil then
+    quality = quality_name(signal.quality)
+    if not quality then return nil end
+  end
+  if kind == "item" and name == C.DRONE then return nil end
+  return { type = kind, name = name, quality = quality }
+end
+
 -- One output slot per signal: two statistics mapped to the same signal add up (like the
--- roboport's own). quality is part of a signal's identity (R86 stores it), so an item
--- signal picked at a non-normal quality is a different signal on the wire.
+-- roboport's own). quality is part of a signal's identity (R86 stores it), so a signal
+-- picked at a non-normal quality is a different signal on the wire.
 local function signal_key(signal)
-  return (signal.type or "item") .. "|" .. signal.name .. "|" .. (signal.quality or "normal")
+  return signal.type .. "|" .. signal.name .. "|" .. (signal.quality or "normal")
 end
 
 -- Sum the statistics over the signals this pad chose. Nothing at all while the pad is not
 -- reading its statistics ("With read_stats off, the combinator outputs nothing").
+-- Re-normalises each stored choice on the way out (R107's safety net for data stored
+-- before the setters rejected bad choices, R102 for quality stored as a prototype).
 -- Returns the sums plus the order the slots are written in (C.STATS order, deterministic).
 local function gather(data, values)
   local sums, order = {}, {}
   if data.read_stats ~= false then
     local choices = data.stat_signals or {}
     for _, stat in ipairs(C.STATS) do
-      local signal = choices[stat]
-      if type(signal) == "table" and signal.name then
+      local signal = circuits.normalize_signal(choices[stat])
+      if signal then
         local key = signal_key(signal)
         if not sums[key] then
           sums[key] = { signal = signal, count = 0 }
@@ -80,15 +144,6 @@ local function gather(data, values)
     end
   end
   return sums, order
-end
-
--- The filter's SignalID. quality is only meaningful for item signals (a virtual or fluid
--- signal has none), and is left out when the choice has none, which reads as normal.
-local function filter_value(signal)
-  local kind = signal.type or "item"
-  local value = { type = kind, name = signal.name }
-  if kind == "item" and type(signal.quality) == "string" then value.quality = signal.quality end
-  return value
 end
 
 -- Writing -------------------------------------------------------------------------------
@@ -130,9 +185,25 @@ local function publish(data, network_total)
   local filters = {}
   for index, key in ipairs(order) do
     local entry = sums[key]
-    filters[index] = { value = filter_value(entry.signal), min = entry.count }
+    -- entry.signal is already the normalised SignalID (R108): one identity is used for
+    -- both the fingerprint key and the filter value, quality included for every type.
+    filters[index] = { value = entry.signal, min = entry.count }
   end
-  if write_section(data.signals, filters) then data.signal_cache = fingerprint end
+  -- R106: every stored choice has been validated, so a raise here means something else
+  -- went wrong (a helper in a state we do not know). Fail the pass for this pad and log
+  -- once until the next successful write, instead of erroring from on_nth_tick forever.
+  local ok, written = pcall(write_section, data.signals, filters)
+  if not ok then
+    if not data.signal_error_logged then
+      data.signal_error_logged = true
+      log("wp-long-haul: could not write pad statistics (pad id " .. tostring(data.id) .. "): " .. tostring(written))
+    end
+    return
+  end
+  if written then
+    data.signal_error_logged = nil
+    data.signal_cache = fingerprint
+  end
 end
 
 -- Periodic pass (control.lua: every C.BOOKKEEPING_INTERVAL ticks) ------------------------
@@ -149,9 +220,10 @@ end
 -- Remote interface backing (scripts/remote.lua) -----------------------------------------
 
 -- SPEC M8 remote: the same thing the panel's statistics controls do. `read_stats` nil
--- leaves the flag alone; a `signals` table REPLACES all four choices, and a missing (or
--- nameless) entry means that statistic gets no signal at all. true, or false when the unit
--- number is not a live registered pad (same guard as dispatcher.set_priority/set_fill).
+-- leaves the flag alone; a `signals` table REPLACES all four choices, and a missing,
+-- invalid or drone-item (R107) entry means that statistic gets no signal at all. true, or
+-- false when the unit number is not a live registered pad (same guard as
+-- dispatcher.set_priority/set_fill).
 function circuits.set_stats(unit_number, read_stats, signals)
   local data = pads.data_for_unit(unit_number)
   if not (data and data.entity and data.entity.valid) then return false end
@@ -159,15 +231,17 @@ function circuits.set_stats(unit_number, read_stats, signals)
   if type(signals) == "table" then
     local choices = {}
     for _, stat in ipairs(C.STATS) do
-      local signal = signals[stat]
-      if type(signal) == "table" and signal.name then
-        -- The whole SignalID, quality included (R86), so the wire matches the picker.
-        choices[stat] = { type = signal.type or "item", name = signal.name, quality = signal.quality }
-      end
+      -- Validated and normalised at store time (R106): full SignalID, quality resolved to
+      -- its prototype name (R102, so a LuaQualityPrototype never reaches storage), the
+      -- drone item rejected (R107). Invalid entries become "no signal", like a missing key.
+      choices[stat] = circuits.normalize_signal(signals[stat])
     end
     data.stat_signals = choices
   end
-  data.signal_cache = nil -- force a rewrite on the next pass
+  -- R100: the last-written fingerprint survives a settings change. A remap that leaves
+  -- the desired output identical (e.g. `set_stats(unit, nil, nil)`) must not rewrite the
+  -- combinator and erase a third party's values from the wire; a remap that changes the
+  -- output differs from the fingerprint and the next pass writes it on its own.
   return true
 end
 

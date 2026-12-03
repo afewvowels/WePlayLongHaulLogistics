@@ -21,6 +21,7 @@ local pads = require("scripts.pads")
 local docking = require("scripts.docking")
 local flights = require("scripts.flights")
 local rebalancing = require("scripts.rebalancing")
+local circuits = require("scripts.circuits") -- M8: one normalise_signal for pickers and remote (R107)
 
 local gui = {}
 
@@ -366,7 +367,9 @@ function gui.on_checked_state_changed(event)
   local data = open_data(event)
   if not data then return end
   data.read_stats = event.element.state
-  data.signal_cache = nil -- M8: rewrite the combinator on the next pass
+  -- R100: no signal_cache reset here. Switching statistics changes the desired output
+  -- (off = silent, on = the current values on the chosen signals), which the fingerprint
+  -- comparison catches on the next pass; a no-op toggle leaves the wire alone.
   local stats = event.element.parent and event.element.parent.wp_stats
   if stats then
     for _, child in ipairs(stats.children) do
@@ -398,13 +401,22 @@ function gui.on_elem_changed(event)
   end
   local value = event.element.elem_value
   if value then
-    -- R86: keep the whole SignalID, quality included (nil quality = normal), so the
-    -- choice round-trips through storage instead of being truncated to normal.
-    data.stat_signals[stat] = { type = value.type or "item", name = value.name, quality = value.quality }
+    -- R102/R106/R107: store circuits' normalised SignalID (quality as its prototype name,
+    -- so a LuaQualityPrototype never reaches storage and the choice round-trips, R86).
+    -- Anything that fails validation is rejected like the disabled-stats branch: restore
+    -- the stored pick through set_picker and change nothing (in practice only the drone
+    -- item, which must never become an output signal or a "Set requests" pad would ask
+    -- its bots to deliver drones). R100: no signal_cache reset — a real change differs
+    -- from the fingerprint and the next pass writes it.
+    local signal = circuits.normalize_signal(value)
+    if not signal then
+      set_picker(event.element, data, stat)
+      return
+    end
+    data.stat_signals[stat] = signal
   else
     data.stat_signals[stat] = nil
   end
-  data.signal_cache = nil
   sync_controls(data, event.player_index, "stats") -- R92: a picker change is in "stats"
 end
 

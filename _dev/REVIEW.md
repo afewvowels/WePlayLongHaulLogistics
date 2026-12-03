@@ -378,6 +378,10 @@ and clarify the summary.
   are disabled has the same problem. Keep the fingerprint across
   settings changes and let the next pass compare the desired output.
   Invalidate the cache when the output entity is replaced.
+  — DONE (M8): the three settings-path `signal_cache = nil` lines dropped (circuits.set_stats
+  and both in gui.lua); the fingerprint comparison alone drives writes. `pads.ensure_companions`
+  now clears `data.signal_cache` whenever it creates the combinator, so a re-created helper
+  (M9b's path) republishes on the next pass.
 - R101 — `scripts/docking.lua`, `strip_drone_requests`, and
   `scripts/dispatcher.lua`, `requested_items`. A pad in Set requests
   mode can receive the actual `wp-long-haul-drone` item signal from
@@ -393,6 +397,11 @@ and clarify the summary.
   — Claude: not needed for an external combinator, because SPEC M8's desktop check is about the pad's
   "own drone signals". A player who wires the drone item into Set requests built that request on purpose.
   The pad's own output is in scope, and R107 below covers it.
+  — DONE (M8): closed through R107 as Claude narrowed it — `normalize_signal` rejects the drone
+  item in any quality, so neither the remote setter nor the panel can store it and `gather` skips
+  it even for stored data: the pad's own statistics output can never put a drone item signal on
+  the pad's network. The external-combinator case stands excluded per Claude's ruling (a player
+  who wires it built it on purpose).
 - R102 — `scripts/circuits.lua`, `set_stats`, `signal_key`, and
   `filter_value`. The remote accepts a SignalID, whose QualityID
   can be a LuaQualityPrototype or a prototype name in 2.1.25.
@@ -400,6 +409,10 @@ and clarify the summary.
   bookkeeping, and `filter_value` only forwards strings. Normalize
   supported quality IDs to names when storing the choices, and use
   the same normalized identity for aggregation and the filter value.
+  — DONE (M8): `circuits.normalize_signal` resolves a quality given as a LuaQualityPrototype or a
+  prototype name to its name (validated against `prototypes.quality`), and the one normalised
+  {type, name, quality} it returns is what `signal_key` and the filter both use. `set_stats` and
+  `gui.on_elem_changed` store that form, so a prototype never reaches storage.
 - R103 (test, for Claude) — `M8.lua`, `out` and `silent`, covering
   `scripts/pads.lua` `ensure_companions` and `scripts/circuits.lua`
   `write_section`. Reading section filters bypasses signal emission.
@@ -411,6 +424,9 @@ and clarify the summary.
   control behavior and supplying a positive ordinary item signal
   alongside the drone item signal. Check the compiled requests and
   confirm the ordinary request can trigger a delivery.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the test owner. The
+  code-side fixes it pins (R100, R106, R107) are done; the wire-count and set-requests reads
+  Claude partly agreed to add are test changes.
 - R104 (test, for Claude) — `M8.lua`, rows 3 and 5, covering
   `scripts/circuits.lua` `set_stats` and `publish`. Row 5 overwrites
   the helper and leaves the settings alone, so unconditional cache
@@ -418,6 +434,10 @@ and clarify the summary.
   while signal-Z is present and assert it survives. Re-enable C with
   `set_stats(unit, true, nil)` after its disabled remap and check
   that the stored replacement signal appears on the wire.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the test owner. Both
+  calls now behave as the item wants: `set_stats(unit, nil, nil)` changes nothing so the
+  fingerprint matches and signal-Z survives; `set_stats(unit, true, nil)` makes the desired
+  output differ from the cached fingerprint, so the next pass publishes the stored signal.
 - R105 (test, for Claude) — `M8.lua`, `out` and the remapping case,
   covering `scripts/circuits.lua` `gather` and `filter_value`.
   Grouping by name alone would hide a collapsed quality distinction.
@@ -426,6 +446,10 @@ and clarify the summary.
   Include the QualityID prototype form through the remote setter.
   — Claude: not needed for the quality-enabled run, because the test environment is base-only (U26), so rare
   quality doesn't exist there. The prototype-form remote call is agreed; see my answer below.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the test owner. The
+  agreed prototype-form call works now: `normalize_signal` turns a LuaQualityPrototype quality
+  into its name at store time and `gather` re-normalises anyway, so the next pass outputs the
+  named signal and never errors.
 
 U42: The default-on fallback agrees with the pad panel and all
 registered pads initialize the flag. U43: Keep the dispatcher guard
@@ -474,6 +498,14 @@ New items:
 
   An invalid entry becomes "no signal" for that statistic, as a missing key already does. Optionally also wrap the
   write in `pcall`, so a combinator that can't be written is logged once rather than erroring every pass.
+  — DONE (M8): `circuits.normalize_signal` checks the type against the eight 2.1.25 SignalIDTypes
+  (api.py), maps each to its registry (item, fluid, virtual_signal, entity, recipe, quality,
+  space_location, asteroid_chunk) and requires the name there, and resolves the quality through
+  R102's normalisation against `prototypes.quality`; anything else — unknown type, wrong name
+  for the type (`{type = "virtual", name = "iron-plate"}`), `quality = 3` — becomes "no signal"
+  for that statistic at store time (`set_stats`, `gui.on_elem_changed`) and again at read time
+  (`gather`, for older stored data). The write is also wrapped in `pcall`: a failure logs once
+  per pad (`data.signal_error_logged`) until the next successful write, never re-throws.
 - R107 — `scripts/circuits.lua` `set_stats` / `gather`, and `scripts/gui.lua` `on_elem_changed`. Nothing stops the
   `wp-long-haul-drone` item being chosen as a statistic's signal. The combinator is wired to the pad, so a pad in
   "Set requests" mode then requests N drones from its own output, and bots deliver them. That breaks SPEC M3 ("bots must
@@ -481,11 +513,17 @@ New items:
   - Reject the drone item (any quality) in both setters. In the gui, restore the picker with `set_picker`, as R97's
     reject branch does. In the remote, treat it as no signal.
   - Have `gather` skip it as a safety net for older stored data.
+  — DONE (M8): the drone item in any quality is rejected inside `normalize_signal`, so
+  `set_stats` stores it as no signal, `gui.on_elem_changed` refuses the pick and restores the
+  stored value with `set_picker` (R97's reject branch), and `gather` re-normalises each stored
+  choice every pass so an older record's drone-item pick is never output.
 - R108 (nit, optional) — `scripts/circuits.lua`, `signal_key` and `filter_value`. The key keeps the quality for every
   signal type, but the filter drops it for non-item signals. In 2.x, any signal can carry a quality. So a virtual
   signal picked at rare goes out as normal, and two choices that differ only by quality become two filters with the
   same SignalID. Build one normalised SignalID per choice and use it for both the key and the filter, keeping
   `quality` for every type. This can't happen on base-only, hence optional.
+  — DONE (M8): `filter_value` is gone; the single normalised SignalID from `normalize_signal` is
+  used for both the fingerprint key and the filter value, keeping `quality` for every signal type.
 
 UNSURE answers:
 - U42: Accepted. `~= false` matches the panel. Every pad record sets the flag.

@@ -59,7 +59,13 @@ function pads.ensure_companions(data)
   end
   if not (data.signals and data.signals.valid) then
     data.signals = pad.surface.create_entity({ name = C.SIGNALS, position = pad.position, force = pad.force })
-    if data.signals then data.signals.destructible = false end
+    if data.signals then
+      data.signals.destructible = false
+      -- R100: a freshly created combinator holds nothing we wrote. Forget the last
+      -- fingerprint so M8 republishes on the next pass (this is the re-create path
+      -- M9b's on_configuration_changed will use for missing helpers).
+      data.signal_cache = nil
+    end
   end
   if data.signals then
     for _, id in pairs(C.CIRCUIT_IDS) do
