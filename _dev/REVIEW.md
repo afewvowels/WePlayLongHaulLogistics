@@ -334,3 +334,6 @@ Test items (for the test owner, not blocking):
 Locale: M8 adds no keys, so nothing to write. My round-1 desktop checks 1–4 still stand.
 
 VERDICT: APPROVED
+
+## Test ideas for later — M9a (from the test review, not blocking; for the test owner)
+- Telling `available` apart from `at_pad` on an untagged ghost, and covering the player and robot build events, stay with review and the desktop checks, as the last round decided.

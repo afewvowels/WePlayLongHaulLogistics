@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-03 00:04
+**Updated:** 2026-12-03 00:16
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -25,6 +25,18 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M9b polish (issue #19 · part of #10 · tests: | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-03 00:16  M9a: the test review's 'Later' ideas were saved to REVIEW.md
+- 2026-12-03 00:16  M9a: claude reviews the new test
+- 2026-12-03 00:16  M9a: test validation passed
+- 2026-12-03 00:15  M9a: test-writer (codex) attempt 2
+- 2026-12-03 00:15  M9a: test-writer used 1 tries - escalating to codex
+- 2026-12-03 00:15  M9a: test review: CHANGES
+- 2026-12-03 00:14  M9a: claude reviews the new test (final say)
+- 2026-12-03 00:14  M9a: codex first pass recommends CHANGES
+- 2026-12-03 00:13  M9a: codex reviews the new test (first pass)
+- 2026-12-03 00:13  M9a: test validation passed
+- 2026-12-03 00:04  M9a: test-writer (junior) attempt 1
+- 2026-12-03 00:04  M9a: the test has no [M9a] checks yet - the test-writer goes first
 - 2026-12-03 00:04  M8: _dev compacted for the next milestone: REVIEW + STATUS 68 KB -> 34 KB (history in _dev/archive/)
 - 2026-12-03 00:04  M8: VERDICT APPROVED
 - 2026-12-03 00:03  M8: codex first pass recommends CHANGES
@@ -93,15 +105,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 22:34  M7a: VERDICT CHANGES
 - 2026-12-02 22:33  M7a: codex first pass recommends CHANGES
 - 2026-12-02 22:31  M7a: review round 1 by codex then claude
-- 2026-12-02 22:31  M7a: junior exited 0; orchestrator ftest -> RESULT: M7a PASSED
-- 2026-12-02 22:26  M7a: junior attempt 1/5
-- 2026-12-02 22:26  M7a: test approved - the implementer starts
-- 2026-12-02 22:25  M7a: the test review's 'Later' ideas were saved to REVIEW.md
-- 2026-12-02 22:25  M7a: claude reviews the new test
-- 2026-12-02 22:25  M7a: test validation passed
-- 2026-12-02 22:23  M7a: test-writer (codex) attempt 2
-- 2026-12-02 22:23  M7a: test-writer used 1 tries - escalating to codex
-- 2026-12-02 22:23  M7a: test review: CHANGES
-- 2026-12-02 22:21  M7a: claude reviews the new test (final say)
-- 2026-12-02 22:21  M7a: codex first pass recommends CHANGES
-- 2026-12-02 22:21  M7a: codex reviews the new test (first pass)
