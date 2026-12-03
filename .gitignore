@@ -11,3 +11,9 @@ renders/
 
 # Python cache from the packing scripts
 __pycache__/
+
+# AI pipeline scratch (v2)
+_dev/logs/
+_dev/PAUSE
+_dev/.orchestrator.lock
+*.tmp

@@ -1,0 +1,107 @@
+# PIPELINE.md
+Written by the orchestrator. Don't edit by hand.
+
+**Mod:** WePlayLongHaulLogistics  
+**Status:** running  
+**Updated:** 2026-12-03 01:21
+
+To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
+
+| Milestone | Phase | Attempts | Review rounds | Escalations | Last ftest |
+|---|---|---|---|---|---|
+| M0 skeleton that loads (issue #1 · `info.js | done | 1 | 1 | 0 | RESULT: M0 PASSED |
+| M1 prototypes (issue #2 · `data.lua, protot | done | 1 | 1 | 0 | RESULT: M1 PASSED |
+| M2 building, removing, rotating (issue #3 · | done | 1 | 2 | 0 | RESULT: M2 PASSED |
+| M3 drone slots and research tiers (issue #4 | done | 1 | 2 | 0 | RESULT: M3 PASSED |
+| M4 flights (issue #5 · `scripts/flights.lua | done | 1 | 2 | 0 | RESULT: M4 PASSED |
+| M5a shortfalls and suppliers (issue #13 · pa | done | 1 | 2 | 0 | RESULT: M5a PASSED |
+| M5b priorities and taking turns (issue #14 · | done | 1 | 2 | 0 | RESULT: M5b PASSED |
+| M5c loads and the automatic pass (issue #15  | done | 1 | 2 | 0 | RESULT: M5c PASSED |
+| M6 rebalancing (issue #7 · tests: junior ·  | done | 1 | 1 | 0 | RESULT: M6 PASSED |
+| M7a the panel and what it shows (issue #16 · | done | 1 | 2 | 0 | RESULT: M7a PASSED |
+| M7b the panel's controls (issue #17 · part o | done | 1 | 3 | 0 | RESULT: M7b PASSED |
+| M8 circuit network (issue #9 · tests: junio | done | 1 | 2 | 0 | RESULT: M8 PASSED |
+| M9a blueprints and settings paste (issue #18 | done | 1 | 4 | 1 | RESULT: M9a PASSED |
+| M9b polish (issue #19 · part of #10 · tests: | done | 1 | 1 | 0 | RESULT: M9b PASSED |
+
+## Events (newest first)
+- 2026-12-03 01:21  M9b: _dev compacted for the next milestone: REVIEW + STATUS 68 KB -> 18 KB (history in _dev/archive/)
+- 2026-12-03 01:21  M9b: every part of #10 is approved (M9a, M9b) - closed it
+- 2026-12-03 01:21  M9b: VERDICT APPROVED
+- 2026-12-03 01:18  M9b: codex first pass recommends CHANGES
+- 2026-12-03 01:17  M9b: review round 1 by codex then claude
+- 2026-12-03 01:17  M9b: junior exited 0; orchestrator ftest -> RESULT: M9b PASSED
+- 2026-12-03 01:08  M9b: junior attempt 1/5
+- 2026-12-03 01:08  M9b: test approved - the implementer starts
+- 2026-12-03 01:08  M9b: the test review's 'Later' ideas were saved to REVIEW.md
+- 2026-12-03 01:07  M9b: claude reviews the new test
+- 2026-12-03 01:07  M9b: test validation passed
+- 2026-12-03 01:05  M9b: test-writer (codex) attempt 2
+- 2026-12-03 01:05  M9b: test-writer used 1 tries - escalating to codex
+- 2026-12-03 01:05  M9b: test review: CHANGES
+- 2026-12-03 01:05  M9b: claude reviews the new test (final say)
+- 2026-12-03 01:05  M9b: codex first pass recommends CHANGES
+- 2026-12-03 01:04  M9b: codex reviews the new test (first pass)
+- 2026-12-03 01:04  M9b: test validation passed
+- 2026-12-03 00:51  M9b: test-writer (junior) attempt 1
+- 2026-12-03 00:51  M9b: the test has no [M9b] checks yet - the test-writer goes first
+- 2026-12-03 00:51  M9a: _dev compacted for the next milestone: REVIEW + STATUS 84 KB -> 52 KB (history in _dev/archive/)
+- 2026-12-03 00:51  M9a: VERDICT APPROVED
+- 2026-12-03 00:50  M9a: codex first pass recommends APPROVED
+- 2026-12-03 00:49  M9a: review round 4 by codex then claude
+- 2026-12-03 00:49  M9a: codex exited 0; orchestrator ftest -> RESULT: M9a PASSED
+- 2026-12-03 00:47  M9a: escalating to codex
+- 2026-12-03 00:47  M9a: 3 review rounds without approval - escalating
+- 2026-12-03 00:47  M9a: VERDICT CHANGES
+- 2026-12-03 00:46  M9a: codex first pass recommends CHANGES
+- 2026-12-03 00:45  M9a: review round 3 by codex then claude
+- 2026-12-03 00:45  M9a: junior exited 0; orchestrator ftest -> RESULT: M9a PASSED
+- 2026-12-03 00:41  M9a: junior attempt 1/5 (fixing review items)
+- 2026-12-03 00:41  M9a: VERDICT CHANGES
+- 2026-12-03 00:39  M9a: codex first pass recommends CHANGES
+- 2026-12-03 00:38  M9a: review round 2 by codex then claude
+- 2026-12-03 00:38  M9a: junior exited 0; orchestrator ftest -> RESULT: M9a PASSED
+- 2026-12-03 00:28  M9a: junior attempt 1/5 (fixing review items)
+- 2026-12-03 00:28  M9a: VERDICT CHANGES
+- 2026-12-03 00:25  M9a: codex first pass recommends CHANGES
+- 2026-12-03 00:24  M9a: review round 1 by codex then claude
+- 2026-12-03 00:24  M9a: junior exited 0; orchestrator ftest -> RESULT: M9a PASSED
+- 2026-12-03 00:16  M9a: junior attempt 1/5
+- 2026-12-03 00:16  M9a: test approved - the implementer starts
+- 2026-12-03 00:16  M9a: the test review's 'Later' ideas were saved to REVIEW.md
+- 2026-12-03 00:16  M9a: claude reviews the new test
+- 2026-12-03 00:16  M9a: test validation passed
+- 2026-12-03 00:15  M9a: test-writer (codex) attempt 2
+- 2026-12-03 00:15  M9a: test-writer used 1 tries - escalating to codex
+- 2026-12-03 00:15  M9a: test review: CHANGES
+- 2026-12-03 00:14  M9a: claude reviews the new test (final say)
+- 2026-12-03 00:14  M9a: codex first pass recommends CHANGES
+- 2026-12-03 00:13  M9a: codex reviews the new test (first pass)
+- 2026-12-03 00:13  M9a: test validation passed
+- 2026-12-03 00:04  M9a: test-writer (junior) attempt 1
+- 2026-12-03 00:04  M9a: the test has no [M9a] checks yet - the test-writer goes first
+- 2026-12-03 00:04  M8: _dev compacted for the next milestone: REVIEW + STATUS 68 KB -> 34 KB (history in _dev/archive/)
+- 2026-12-03 00:04  M8: VERDICT APPROVED
+- 2026-12-03 00:03  M8: codex first pass recommends CHANGES
+- 2026-12-03 00:01  M8: review round 2 by codex then claude
+- 2026-12-03 00:01  M8: junior exited 0; orchestrator ftest -> RESULT: M8 PASSED
+- 2026-12-02 23:54  M8: junior attempt 1/5 (fixing review items)
+- 2026-12-02 23:54  M8: VERDICT CHANGES
+- 2026-12-02 23:51  M8: codex first pass recommends CHANGES
+- 2026-12-02 23:50  M8: review round 1 by codex then claude
+- 2026-12-02 23:50  M8: junior exited 0; orchestrator ftest -> RESULT: M8 PASSED
+- 2026-12-02 23:39  M8: junior attempt 1/5
+- 2026-12-02 23:39  M8: test approved - the implementer starts
+- 2026-12-02 23:38  M8: the test review's 'Later' ideas were saved to REVIEW.md
+- 2026-12-02 23:38  M8: claude reviews the new test
+- 2026-12-02 23:38  M8: test validation passed
+- 2026-12-02 23:36  M8: test-writer (codex) attempt 2
+- 2026-12-02 23:36  M8: test-writer used 1 tries - escalating to codex
+- 2026-12-02 23:35  M8: test review: CHANGES
+- 2026-12-02 23:35  M8: claude reviews the new test (final say)
+- 2026-12-02 23:35  M8: codex first pass recommends CHANGES
+- 2026-12-02 23:34  M8: codex reviews the new test (first pass)
+- 2026-12-02 23:34  M8: test validation passed
+- 2026-12-02 23:28  M8: test-writer (junior) attempt 1
+- 2026-12-02 23:28  M8: the test has no [M8] checks yet - the test-writer goes first
+- 2026-12-02 23:28  run started (M0 to M9b)
