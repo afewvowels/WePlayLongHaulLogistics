@@ -224,7 +224,7 @@
     },
     "M9a": {
       "title": "blueprints and settings paste (issue #18 \u00b7 part of #10 \u00b7 tests: junior \u00b7 `scripts/blueprints.lua`)",
-      "phase": "review",
+      "phase": "done",
       "attempts": 1,
       "review_rounds": 4,
       "escalations": 1,
@@ -255,6 +255,8 @@
     }
   },
   "events": [
+    "2026-12-03 00:51  M9a: _dev compacted for the next milestone: REVIEW + STATUS 84 KB -> 52 KB (history in _dev/archive/)",
+    "2026-12-03 00:51  M9a: VERDICT APPROVED",
     "2026-12-03 00:50  M9a: codex first pass recommends APPROVED",
     "2026-12-03 00:49  M9a: review round 4 by codex then claude",
     "2026-12-03 00:49  M9a: codex exited 0; orchestrator ftest -> RESULT: M9a PASSED",
@@ -332,8 +334,6 @@
     "2026-12-02 23:00  M7b: VERDICT CHANGES",
     "2026-12-02 22:58  M7b: codex first pass recommends CHANGES",
     "2026-12-02 22:57  M7b: review round 1 by codex then claude",
-    "2026-12-02 22:57  M7b: junior exited 0; orchestrator ftest -> RESULT: M7b PASSED",
-    "2026-12-02 22:49  M7b: junior attempt 1/5",
-    "2026-12-02 22:49  M7b: test approved - the implementer starts"
+    "2026-12-02 22:57  M7b: junior exited 0; orchestrator ftest -> RESULT: M7b PASSED"
   ]
 }

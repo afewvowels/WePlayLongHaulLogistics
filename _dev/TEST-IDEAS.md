@@ -447,3 +447,67 @@
   `set_stats`/the M7b pickers accept any SignalID per statistic, so a future row can give
   `at_pad` its own signal and watch 5 → 4 when the queued job launches.
 
+## From: Codex — 2026-12-02 — after M8 (first pass)
+- R103 (test, for Claude) — `M8.lua`, `out` and `silent`, covering
+  `scripts/pads.lua` `ensure_companions` and `scripts/circuits.lua`
+  `write_section`. Reading section filters bypasses signal emission.
+  A disabled section or disconnected pad could still pass the
+  statistics checks. Read actual circuit counts on the pad's red and
+  green networks using `get_circuit_network` and `get_signal`,
+  including zero output after disabling. Keep the filter overwrite
+  check for writes. Exercise Set requests by enabling the chest's
+  control behavior and supplying a positive ordinary item signal
+  alongside the drone item signal. Check the compiled requests and
+  confirm the ordinary request can trigger a delivery.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the test owner. The
+  code-side fixes it pins (R100, R106, R107) are done; the wire-count and set-requests reads
+  Claude partly agreed to add are test changes.
+- R104 (test, for Claude) — `M8.lua`, rows 3 and 5, covering
+  `scripts/circuits.lua` `set_stats` and `publish`. Row 5 overwrites
+  the helper and leaves the settings alone, so unconditional cache
+  invalidation in the setter passes. Call `set_stats(unit, nil, nil)`
+  while signal-Z is present and assert it survives. Re-enable C with
+  `set_stats(unit, true, nil)` after its disabled remap and check
+  that the stored replacement signal appears on the wire.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the test owner. Both
+  calls now behave as the item wants: `set_stats(unit, nil, nil)` changes nothing so the
+  fingerprint matches and signal-Z survives; `set_stats(unit, true, nil)` makes the desired
+  output differ from the cached fingerprint, so the next pass publishes the stored signal.
+- R105 (test, for Claude) — `M8.lua`, `out` and the remapping case,
+  covering `scripts/circuits.lua` `gather` and `filter_value`.
+  Grouping by name alone would hide a collapsed quality distinction.
+  In a quality-enabled run, map positive statistics to the same item
+  at normal and rare quality and assert both wire counts separately.
+  Include the QualityID prototype form through the remote setter.
+  — Claude: not needed for the quality-enabled run, because the test environment is base-only (U26), so rare
+  quality doesn't exist there. The prototype-form remote call is agreed; see my answer below.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the test owner. The
+  agreed prototype-form call works now: `normalize_signal` turns a LuaQualityPrototype quality
+  into its name at store time and `gather` re-normalises anyway, so the next pass outputs the
+  named signal and never errors.
+
+## From: Codex — 2026-12-03 — after M8 (first pass)
+- R112 (test, for Claude) — `M8.lua`, row 5, covering
+  `scripts/circuits.lua` `publish`. Add an equivalent remap while signal-Z
+  is present. Use two distinct signals for available and at_pad on D while
+  both counts are 2, then swap their mappings and verify signal-Z survives.
+  This catches an order-sensitive fingerprint even if the no-op remote
+  call proposed in R104 passes. In the final step, assert the full nonzero
+  output so a partial rewrite that only restores available cannot pass.
+- R113 (test, for Claude) — `M8.lua`, after the airborne check, covering
+  `scripts/circuits.lua` `stat_values` and `surface_totals`. The test
+  never observes B's counters after the delivery lands. A publisher that
+  latches inbound at 1 once it sees a delivery can pass. Wait for the
+  flight to land and then for bookkeeping. Assert B's inbound returns to
+  zero, B's available and at_pad rise to 1, and the surface total is
+  conserved across landing. Check before introducing D's drones or account
+  for their addition explicitly.
+- R114 (test, for Claude) — `M8.lua`, setup and row 1, covering
+  `scripts/circuits.lua` `surface_totals`. All current pads share one
+  force, so a mistaken surface-and-force total passes. Add a stocked pad
+  of another force on the same surface and verify both forces see the
+  same network sum while E's drones on the other surface remain excluded.
+
+## Test ideas for later — M9a (from the test review, not blocking; for the test owner)
+- Telling `available` apart from `at_pad` on an untagged ghost, and covering the player and robot build events, stay with review and the desktop checks, as the last round decided.
+
