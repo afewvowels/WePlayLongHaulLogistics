@@ -12,6 +12,7 @@ local gui = require("scripts.gui")
 local circuits = require("scripts.circuits")
 local blueprints = require("scripts.blueprints")
 local mod_remote = require("scripts.remote")
+local Flight = require("__WePlayFlightLib__/flight") -- for the debug command only
 
 -- Create the storage tables from SPEC "Storage" if they are missing. Idempotent so
 -- on_configuration_changed (save games loading after a mod change) never wipes state.
@@ -164,3 +165,14 @@ script.on_event(defines.events.on_forces_merged, docking.on_forces_merged)
 -- The `wp-long-haul` remote interface (D1). Registered at script-load time so it also
 -- exists after save loads, not only right after on_init.
 mod_remote.register()
+
+-- Testing aid: /wp-long-haul-flight-debug toggles the Flight Library's per-tick position
+-- log (factorio-current.log). Off on every load; nothing is saved.
+commands.add_command("wp-long-haul-flight-debug",
+  "Toggle logging every drone's position each tick to factorio-current.log (for testing).",
+  function(command)
+    Flight.debug = not Flight.debug
+    local player = command.player_index and game.get_player(command.player_index)
+    local text = "Long Haul flight debug log " .. (Flight.debug and "on" or "off")
+    if player then player.print(text) else game.print(text) end
+  end)

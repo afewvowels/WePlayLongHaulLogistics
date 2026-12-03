@@ -25,6 +25,9 @@ local DRONE = C.DRONE
 local RENDER_RANGE = 160   -- tiles: drones further than this from every player aren't redrawn
 local CULL_INTERVAL = 15   -- ticks between "is anyone close enough to see it?" checks per drone
 local DEST_CHECK = 10      -- ticks between checks that a drone's destination pad still exists
+-- Straight stretches at least this long ride an engine projectile instead of being
+-- stepped every tick (Flight Library coasting; ~1.3 s at cruise speed).
+local COAST_MIN = 32       -- tiles
 local SOUND_INTERVAL = 28  -- ticks between flying sound loops (clip is ~0.46 s)
 local SOUND_RANGE = 48     -- tiles from a player to hear a drone
 local MAX_SOUNDS = 6       -- flying sounds per loop, so a swarm doesn't get deafening
@@ -108,6 +111,7 @@ local function flight_options(surface, position, direction, cargo, kind)
     banks = banks,
     split_banks = banks > 1,
     banking_off = not c.banking,
+    coast_min = COAST_MIN,
   }
 end
 
@@ -145,6 +149,24 @@ local function move_cargo_icon(f)
     local r = f[key]
     if r and r.valid then
       if key == "r_icon_quality" then r.target = { x = air.x - 0.22, y = air.y + 0.22 } else r.target = air end
+    end
+  end
+end
+
+-- While a drone coasts, its icons ride the same projectile as the drone, so the
+-- engine moves them too. Flight.step's "coast_end" moves them back off it.
+local function attach_cargo_icon(f)
+  if not (f.r_icon and Flight.carrier(f)) then return end
+  local alt = f.altitude
+  for _, key in pairs(ICON_KEYS) do
+    local r = f[key]
+    if r and r.valid then
+      -- carrier_target adds back the projectile's snap to the tile grid
+      if key == "r_icon_quality" then
+        r.target = Flight.carrier_target(f, -0.22, 0.22 - alt)
+      else
+        r.target = Flight.carrier_target(f, 0, -alt)
+      end
     end
   end
 end
@@ -401,6 +423,8 @@ local function reroute(f)
     straight = not c.fancy,
     last_turn = c.traffic and TRAFFIC_TURN or nil,
   })
+  -- re-planning ends any coasting: bring the icons back from the projectile
+  move_cargo_icon(f)
   if f.r_map and f.r_map.valid then f.r_map.color = C.COLOR.reroute end
 end
 
@@ -428,7 +452,10 @@ local function update_flights(tick)
       storage.flights[id] = nil
     else
       f.banking_off = banking_off
-      if (tick + id) % CULL_INTERVAL == 0 then
+      -- A coasting drone is carried by the engine: its render objects are attached
+      -- to the projectile and must stay on the flight table, so no culling until
+      -- the stretch ends (f.pos isn't updated meanwhile either).
+      if not f.coast and (tick + id) % CULL_INTERVAL == 0 then
         local near = false
         for _, pos in pairs(viewers[f.surface.index] or {}) do
           local dx, dy = pos.x - f.pos.x, pos.y - f.pos.y
@@ -441,9 +468,24 @@ local function update_flights(tick)
       if event == "landed" then
         landed[#landed + 1] = f
       else
-        -- M9b: the cargo icon follows the drone (skip while culled — the library's own
-        -- render objects aren't updated either; set_drawn moves it back when un-hidden).
-        if not f.hidden then move_cargo_icon(f) end
+        if event == "coast" then
+          -- Culling stops while it coasts, so a culled drone would stay invisible for
+          -- the whole stretch and pop in at the end. Show it and put it on the
+          -- projectile instead: once attached the engine draws it, so it costs nothing.
+          if f.hidden then
+            set_drawn(f, true)
+            Flight.render(f)
+            Flight.attach(f)
+          end
+          attach_cargo_icon(f)
+        elseif event == "coast_end" then
+          -- even when culled: the projectile is destroyed on the next step
+          move_cargo_icon(f)
+        elseif not (f.hidden or f.coast) then
+          -- M9b: the cargo icon follows the drone (skip while culled — the library's own
+          -- render objects aren't updated either; set_drawn moves it back when un-hidden).
+          move_cargo_icon(f)
+        end
         if check_dest then
           local dest = storage.pads[f.dest_id]
           if not (dest and dest.entity.valid) then rerouted[#rerouted + 1] = f end

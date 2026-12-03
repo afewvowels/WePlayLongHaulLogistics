@@ -1,4 +1,11 @@
 ---------------------------------------------------------------------------------------------------
+Version: 2.0.1
+Date: 2026-12-03
+  Optimizations:
+    - Drones on long straight stretches are carried by the game engine instead of being moved by the mod every tick. They pick their flight path back up before the next turn.
+  Changes:
+    - Requires WePlay Flight Library 0.2.1 or newer.
+---------------------------------------------------------------------------------------------------
 Version: 2.0.0
 Date: 2026-12-02
   Major Features:
