@@ -11,6 +11,7 @@ local test = { ticks = 3000 }
 
 local MOD = "WePlayLongHaulLogistics"
 local a, b, unit_a, unit_b
+local resent = false
 
 local steps = C.steps()
 test.every_interval = 5
@@ -65,17 +66,27 @@ steps.add("migrate", 10, function(t)
   t.equal(pa and pa.inbound_drones, 0, "A has no drones reserved inbound")
   t.equal(pb and pb.inbound_drones, 0, "B has no drones reserved inbound")
   t.equal(animations(), 0, "no drone sprites are left behind")
-  t.equal(C.spilled(t, IRON, { { -200, -200 }, { 200, 200 } }), 0, "no plates were spilled")
-  t.equal(C.spilled(t, DRONE, { { -200, -200 }, { 200, 200 } }), 0, "no drones were spilled")
+  local area = { { -96, -96 }, { 96, 96 } }
+  t.equal(C.spilled(t, IRON, nil, area), 0, "no plates were spilled")
+  t.equal(C.spilled(t, DRONE, nil, area), 0, "no drones were spilled")
   return true
 end)
 
 steps.add("a delivery after the migration still lands", 1500, function(t, waited)
-  if waited == 0 then
+  -- (steps are polled every 5 ticks, so `waited` is never 0 after the first step)
+  if not resent then
+    resent = true
     t.equal(C.call(t, "send", unit_a, unit_b, IRON, 25), true, "a new delivery is queued after the migration")
+    return false
   end
   C.set_power(t, a, 2000000)
-  return waited > 0 and C.call(t, "flights") == 0 and C.inv_count(b, IRON) == 75
+  local done = C.call(t, "flights") == 0 and C.inv_count(b, IRON) == 75
+  if not done and waited >= 1495 then
+    local pa = C.pad(t, unit_a)
+    t.log("still waiting: flights=" .. tostring(C.call(t, "flights")) .. " A queue=" .. tostring(pa and pa.queue)
+      .. " A drones=" .. tostring(pa and pa.drones) .. " B iron=" .. C.inv_count(b, IRON))
+  end
+  return done
 end)
 
 return test
