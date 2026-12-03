@@ -12,6 +12,7 @@ local gui = require("scripts.gui")
 local circuits = require("scripts.circuits")
 local blueprints = require("scripts.blueprints")
 local mod_remote = require("scripts.remote")
+local migrate = require("scripts.migrate")
 local Flight = require("__WePlayFlightLib__/flight") -- for the debug command only
 
 -- Create the storage tables from SPEC "Storage" if they are missing. Idempotent so
@@ -39,9 +40,13 @@ script.on_init(ensure_storage)
 -- M9b (issue #19): the same pass runs pads.on_configuration_changed — forget pads
 -- whose entity is gone, register pad entities with no data (defaults), and re-create
 -- missing hidden helpers (SPEC bullet 3; review + desktop check, D4).
-script.on_configuration_changed(function()
+script.on_configuration_changed(function(event)
   ensure_storage()
   storage.force_tier = {}
+  -- Issue #20: a save from 1.x lands its flights, refunds its runway queues and fills
+  -- in the pad fields v2 needs, before the sweep below re-checks every pad.
+  local change = event.mod_changes and event.mod_changes[script.mod_name]
+  if change and migrate.is_1x(change.old_version) then migrate.from_1x() end
   pads.on_configuration_changed()
 end)
 
