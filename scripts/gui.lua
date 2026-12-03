@@ -309,6 +309,12 @@ local function sync_controls(data, except_index, what)
   end
 end
 
+function gui.sync_pad(data, groups)
+  for _, group in ipairs(groups) do
+    sync_controls(data, nil, group)
+  end
+end
+
 -- R93: a slot withdrawal changes the slot display for EVERY live viewer of the pad, not
 -- just the clicker, so a second player can't see (and click) a slot the first one just
 -- emptied until the next 30-tick pass. Going through gui.refresh keeps the R75 guards: a

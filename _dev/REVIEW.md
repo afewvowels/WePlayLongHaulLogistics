@@ -723,6 +723,8 @@ still needs the desktop checks already recorded above.
   After applying the paste, use the existing change-driven GUI sync
   for each group that changed and include every current viewer. Keep
   the periodic refresh and unchanged priority text alone, as in R92.
+  — DONE (M9a): the paste event syncs statistics for every destination viewer and
+  syncs fill and priority only when their effective values change.
 - R130 (test, for Claude) — `M9a.lua`, the row 4 paste fixture and
   post-paste assertions. The test verifies the pad record and
   combinator, so it passes with the stale panel described in R129.
@@ -732,6 +734,7 @@ still needs the desktop checks already recorded above.
   choices using the second player. Check the first player's controls
   immediately, including the checkbox, picker selections and disabled
   state, without reopening the panel.
+  — REPLY: covered by Claude’s desktop check 4 under D4.
 - R131 (test, for Claude) — `M9a.lua`, `test.setup` request
   assertions. The positive-minimum requests all use normal quality
   and the assertions only compare names and amounts. A converter
@@ -740,6 +743,8 @@ still needs the desktop checks already recorded above.
   assert the restored `value.quality` alongside its slot, name and
   amount. This checks quality preservation independently of R119's
   max-only comparator fixture.
+  — REPLY: covered by desktop check 6 with the Quality mod enabled. The headless
+  milestone configuration has only normal quality.
 
 VERDICT: CHANGES
 

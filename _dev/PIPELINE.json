@@ -224,10 +224,10 @@
     },
     "M9a": {
       "title": "blueprints and settings paste (issue #18 \u00b7 part of #10 \u00b7 tests: junior \u00b7 `scripts/blueprints.lua`)",
-      "phase": "review",
+      "phase": "escalate",
       "attempts": 1,
       "review_rounds": 3,
-      "escalations": 0,
+      "escalations": 1,
       "last_ftest": "RESULT: M9a PASSED",
       "base_commit": "f28a3dc1289df29e136b6840659f44322520e5f9",
       "lane_notes": [],
@@ -255,6 +255,10 @@
     }
   },
   "events": [
+    "2026-12-03 00:49  M9a: codex exited 0; orchestrator ftest -> RESULT: M9a PASSED",
+    "2026-12-03 00:47  M9a: escalating to codex",
+    "2026-12-03 00:47  M9a: 3 review rounds without approval - escalating",
+    "2026-12-03 00:47  M9a: VERDICT CHANGES",
     "2026-12-03 00:46  M9a: codex first pass recommends CHANGES",
     "2026-12-03 00:45  M9a: review round 3 by codex then claude",
     "2026-12-03 00:45  M9a: junior exited 0; orchestrator ftest -> RESULT: M9a PASSED",
@@ -330,10 +334,6 @@
     "2026-12-02 22:49  M7b: junior attempt 1/5",
     "2026-12-02 22:49  M7b: test approved - the implementer starts",
     "2026-12-02 22:49  M7b: the test review's 'Later' ideas were saved to REVIEW.md",
-    "2026-12-02 22:49  M7b: claude reviews the new test",
-    "2026-12-02 22:49  M7b: test validation passed",
-    "2026-12-02 22:47  M7b: test-writer (codex) attempt 2",
-    "2026-12-02 22:47  M7b: test-writer used 1 tries - escalating to codex",
-    "2026-12-02 22:47  M7b: test review: CHANGES"
+    "2026-12-02 22:49  M7b: claude reviews the new test"
   ]
 }

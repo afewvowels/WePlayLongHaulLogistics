@@ -348,10 +348,17 @@ function blueprints.on_settings_pasted(event)
   if not (source and destination) or source == destination then return end
   local from, to = pads.get_data(source), pads.get_data(destination)
   if not (from and to) then return end
-  to.fill = from.fill == true
-  to.priority = from.priority or C.DEFAULT_PRIORITY
+  local fill = from.fill == true
+  local priority = from.priority or C.DEFAULT_PRIORITY
+  local groups = {"stats"}
+  if fill ~= (to.fill == true) then groups[#groups + 1] = "fill" end
+  if priority ~= (to.priority or C.DEFAULT_PRIORITY) then groups[#groups + 1] = "priority" end
+
+  to.fill = fill
+  to.priority = priority
   to.read_stats = from.read_stats ~= false
   to.stat_signals = copy_stat_signals(from)
+  return to, groups
 end
 
 return blueprints

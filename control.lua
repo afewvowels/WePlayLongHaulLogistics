@@ -68,7 +68,10 @@ end
 -- copy-paste between two pads carries fill, priority and the statistics settings.
 -- First (and only) registrations for these two event ids (rule 7).
 script.on_event(defines.events.on_player_setup_blueprint, blueprints.on_setup_blueprint)
-script.on_event(defines.events.on_entity_settings_pasted, blueprints.on_settings_pasted)
+script.on_event(defines.events.on_entity_settings_pasted, function(event)
+  local data, groups = blueprints.on_settings_pasted(event)
+  if data then gui.sync_pad(data, groups) end
+end)
 
 -- Mined pads hand their docked drones and runway cargo to the mining buffer (M3 fills
 -- this in); a pad that dies spills them; on_object_destroyed drops the storage entry

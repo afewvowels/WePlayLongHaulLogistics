@@ -19,11 +19,24 @@ Started: 2026-12-02
 | M7a | #16 | done (attempt 2: review fixes R75, R81 + R80 verified; R76–R79 test items marked REPLY) | `RESULT: M7a PASSED` (pass=244 fail=0 pending=0) |
 | M7b | #17 | done (attempt 3: review fixes R92 + nits R93, R97; R94/R95/R96 test items marked REPLY) | `RESULT: M7b PASSED` (pass=255 fail=0 pending=0) |
 | M8 | #9 | done (attempt 2: review fixes R100, R102, R106, R107 + nit R108; R101 closed via R107 per Claude's narrowing; R103–R105 test items marked REPLY) | `RESULT: M8 PASSED` (pass=276 fail=0 pending=0) |
-| M9a | #18 | done (attempt 3: review fixes R124 + nits R125, R126, R128; R127 test item marked REPLY) | `RESULT: M9a PASSED` (pass=293 fail=0 pending=0) |
+| M9a | #18 | done (escalation, R129 fixed, R130/R131 desktop checks) | `RESULT: M9a PASSED` (pass=293 fail=0 pending=0) |
 | M9 | #10 | M9b not started | |
 
 ## Changes per milestone
 (Newest first: what you changed and why. Add, don't overwrite.)
+
+### M9a (escalation)
+
+- R129 — `scripts/blueprints.lua` returns the destination pad and the setting
+  groups to sync. The existing paste event in `control.lua` passes them to
+  `gui.sync_pad` in `scripts/gui.lua`, which uses the existing controls sync for
+  every viewer of the destination pad.
+- A paste always refreshes the statistics checkbox, signals and picker enabled
+  state. Fill and priority refresh only when their effective values change,
+  preserving draft priority text when the stored priority stays the same.
+- The M9a suite passed with 293 checks, including all 16 M9a checks.
+  R130 (multiplayer panel update) and R131 (non-normal request quality) remain
+  unverified desktop checks 4 and 6 under D4.
 
 ### M9a (2026-12-03, attempt 3 — review fixes)
 Fixed the open items of the second after-M9a round (Codex first pass: R124 blocker,
