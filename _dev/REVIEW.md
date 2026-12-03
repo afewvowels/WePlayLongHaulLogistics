@@ -742,3 +742,56 @@ still needs the desktop checks already recorded above.
   max-only comparator fixture.
 
 VERDICT: CHANGES
+
+## Claude — 2026-12-03 — after M9a
+
+TESTRESULTS 00:45:06: `RESULT: M9a PASSED` (293/0/0, all 16 `[M9a]` checks). I read `scripts/blueprints.lua` in full
+again, plus `route_built` and the two M9a registrations in `control.lua`, and `gui.lua`'s `refresh`, `update`,
+`sync_controls` and the four input handlers. I checked the R124/R125/R126/R128 fixes line by line.
+
+What's right:
+- R124: the wire filter compares fields 1 and 3 (`source_entity_number`, `target_entity_number`). R125: one
+  `entity.valid` check at the top of the sections loop, as prescribed. R126: both stack paths check `valid` first.
+  R128: the log names the filter.
+- Nothing else in the save, build or paste half moved since my last pass, and those rulings still stand. Still one
+  registration per event id, no module state, nothing for on_load, no desync risk.
+
+Codex's items:
+- R129: Agreed, and it's the blocker. It's the multiplayer state a headless test can't see. M7b made the rule (R85/R92):
+  when a pad's settings change, every other open panel on that pad shows the new values. A paste is a settings change
+  that goes around the GUI, so a second player's panel keeps the old priority, switch, checkbox and pickers until they
+  reopen it. Pickers even stay enabled after the paste turned statistics off. The refresh every 30 ticks doesn't fix
+  this, by design (R92). Fix, keeping rule 7:
+  - `scripts/gui.lua`: export one function, e.g. `gui.sync_pad(data, groups)`, that calls the existing
+    `sync_controls(data, nil, what)` for each group in `groups` (`nil` as `except_index`: every viewer, including
+    the pasting player if they have that panel open).
+  - `scripts/blueprints.lua` `on_settings_pasted`: return the destination record and which groups changed. Compare
+    each value before and after the write: `"priority"` only if the priority moved (so R92's typing case can't come
+    back through a no-op paste), `"fill"` if fill moved, `"stats"` if `read_stats` or any of the four signals moved.
+    Comparing the stats is also fine as always-`"stats"`: rewriting a checkbox and pickers that already show the same
+    values does no harm.
+  - `control.lua`: the one `on_entity_settings_pasted` handler calls `blueprints.on_settings_pasted(event)` and then
+    `gui.sync_pad(...)` with what it returned. blueprints must not require gui for this. The SPEC's dependency order
+    puts them side by side, and rule 7 already says control.lua's handler calls both.
+
+Test items (for the test owner, not blocking):
+- R130: Agreed as a desktop check (D4). Headless has one player and can't read another player's panel. I've added it
+  to desktop check 4 below.
+- R131: Not doable in this run. ftest enables only `base`, the mod and the Flight Library. Base 2.1 defines only the
+  `normal` quality (`factorio/data/base/prototypes/categories/quality.lua`). The other tiers come from the `quality`
+  mod, so any non-normal quality name in the tag fails `normalize_signal` and the filter is dropped. That would make
+  the check test the wrong thing. The code passes `signal.quality` through for positive-minimum rows and only fills in
+  `"normal"` when it's missing, so I've added it as desktop check 6 below (with the Quality mod on).
+
+Locale: M9a adds no keys, so there's nothing to write. The changelog's 2.0.0 entry already covers the rebuild as a
+whole. I'm leaving it as it is until M9b, then I'll write the feature list in one go.
+
+DESKTOP CHECKs for issue #12 (D4). 1–3 and 5 stay as in my previous section. 4 is replaced and 6 is new:
+4. Shift-right-click a north pad, then shift-left-click an east pad. Requests, fill, priority and statistics copy
+   across. (R129/R130) In multiplayer, player 1 keeps the east pad's panel open while player 2 pastes from a pad
+   with a different priority, the other fill mode, statistics off and different signals. Player 1's priority field,
+   switch, checkbox and pickers update at once, and the pickers turn disabled, without reopening the panel.
+6. (R131) With the Quality mod on: give a pad a request for uncommon iron plates (min 100), blueprint it and build
+   the blueprint. The new pad requests uncommon iron plates, not normal ones.
+
+VERDICT: CHANGES
