@@ -560,3 +560,65 @@ DESKTOP CHECKs for issue #12 (D4):
 4. Untick "read statistics". The signals vanish from the wire.
 
 VERDICT: CHANGES
+
+## Codex — 2026-12-03 — after M8 (first pass)
+
+Reviewed the current M8 revision after the prior fixes. The 00:01:54 run records
+`RESULT: M8 PASSED` (276 passed, 0 failed, 0 pending, including 21 M8 checks).
+The runner's M8 test matches the repository copy. The circuit pass uses the
+existing 30-tick registration and persists its last-write cache in pad storage.
+The surface total deliberately spans forces, consistent with M8 and the earlier
+v1 comparison. Missing pads and helpers are guarded, and pad removal releases
+queued reservations. U45's picker restore and U46's per-pad error flag are
+reasonable.
+
+- R109 — `scripts/circuits.lua`, `gather` and `publish`. The fingerprint
+  depends on the order in which the statistics first contribute each signal.
+  On a pad with two docked drones and no queue, map available to signal-A and
+  at_pad to signal-B. After publication, swap those choices in one
+  `set_stats` call. Both signals should still carry 2, but the fingerprint
+  changes from A then B to B then A and rewrites the section. This can erase
+  an outside overwrite even though every published value is unchanged.
+  Canonicalize the fingerprint by signal identity after aggregation. Exclude
+  zero-count entries from the comparison too, since adding a zero-count
+  mapping leaves the circuit output unchanged.
+- R110 — `scripts/circuits.lua`, `quality_name` and `normalize_signal`.
+  The remote validator reads `quality.name` on any table or userdata.
+  A wrong Factorio object can raise before validation completes. For example,
+  the 2.1.25 API lists `object_name` and `valid` on LuaRandomGenerator
+  but no `name`. Objects with a matching name can also masquerade as
+  qualities, and `signal.type or "item"` accepts an explicit false type.
+  Require a valid LuaQualityPrototype before reading an object's name,
+  accept strings by prototype lookup, and default the signal type only
+  when it is nil. Invalid choices should become unset without throwing.
+- R111 — `scripts/remote.lua`, `register`, `scripts/circuits.lua`,
+  `set_stats`, and `scripts/gui.lua`, `sync_controls`. The remote
+  setter can disable statistics or replace picks while one or more players
+  have the pad open. Those panels retain the old checkbox and picks until
+  reopened. The periodic refresh only updates the display labels and slots,
+  and a subsequent click on a stale checkbox applies the inverse of what
+  the player expects. Route successful remote statistics changes through
+  the existing stats-only sync for all live viewers, checking that each
+  viewer still has that pad open. Keep ordinary periodic refresh unchanged.
+- R112 (test, for Claude) — `M8.lua`, row 5, covering
+  `scripts/circuits.lua` `publish`. Add an equivalent remap while signal-Z
+  is present. Use two distinct signals for available and at_pad on D while
+  both counts are 2, then swap their mappings and verify signal-Z survives.
+  This catches an order-sensitive fingerprint even if the no-op remote
+  call proposed in R104 passes. In the final step, assert the full nonzero
+  output so a partial rewrite that only restores available cannot pass.
+- R113 (test, for Claude) — `M8.lua`, after the airborne check, covering
+  `scripts/circuits.lua` `stat_values` and `surface_totals`. The test
+  never observes B's counters after the delivery lands. A publisher that
+  latches inbound at 1 once it sees a delivery can pass. Wait for the
+  flight to land and then for bookkeeping. Assert B's inbound returns to
+  zero, B's available and at_pad rise to 1, and the surface total is
+  conserved across landing. Check before introducing D's drones or account
+  for their addition explicitly.
+- R114 (test, for Claude) — `M8.lua`, setup and row 1, covering
+  `scripts/circuits.lua` `surface_totals`. All current pads share one
+  force, so a mistaken surface-and-force total passes. Add a stocked pad
+  of another force on the same surface and verify both forces see the
+  same network sum while E's drones on the other surface remain excluded.
+
+Recommendation: CHANGES.

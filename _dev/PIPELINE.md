@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-03 00:01
+**Updated:** 2026-12-03 00:03
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -20,11 +20,13 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M6 rebalancing (issue #7 · tests: junior ·  | done | 1 | 1 | 0 | RESULT: M6 PASSED |
 | M7a the panel and what it shows (issue #16 · | done | 1 | 2 | 0 | RESULT: M7a PASSED |
 | M7b the panel's controls (issue #17 · part o | done | 1 | 3 | 0 | RESULT: M7b PASSED |
-| M8 circuit network (issue #9 · tests: junio | fix_review | 1 | 1 | 0 | RESULT: M8 PASSED |
+| M8 circuit network (issue #9 · tests: junio | review | 1 | 2 | 0 | RESULT: M8 PASSED |
 | M9a blueprints and settings paste (issue #18 | implement | 0 | 0 | 0 |  |
 | M9b polish (issue #19 · part of #10 · tests: | implement | 0 | 0 | 0 |  |
 
 ## Events (newest first)
+- 2026-12-03 00:03  M8: codex first pass recommends CHANGES
+- 2026-12-03 00:01  M8: review round 2 by codex then claude
 - 2026-12-03 00:01  M8: junior exited 0; orchestrator ftest -> RESULT: M8 PASSED
 - 2026-12-02 23:54  M8: junior attempt 1/5 (fixing review items)
 - 2026-12-02 23:54  M8: VERDICT CHANGES
@@ -103,5 +105,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 22:21  M7a: codex reviews the new test (first pass)
 - 2026-12-02 22:21  M7a: test validation passed
 - 2026-12-02 22:07  M7a: test-writer (junior) attempt 1
-- 2026-12-02 22:07  M7a: the test has no [M7a] checks yet - the test-writer goes first
-- 2026-12-02 22:07  run started (M0 to M7b)
