@@ -418,3 +418,98 @@ remains unverified in-game.
   and has no corresponding fields for simple entities with owner.
 
 Recommendation: CHANGES.
+
+## Claude — 2026-12-03 — after M9a
+
+TESTRESULTS 00:24:28: `RESULT: M9a PASSED` (293/0/0, all 16 `[M9a]` checks). I read `scripts/blueprints.lua` in full,
+plus the `control.lua` wrapper and the `pads.on_built` / `swap_placer` return paths. Checked with api.py:
+`set_blueprint_entities` / `set_blueprint_entity_tags` / `get_blueprint_entities` on LuaItemStack and LuaRecord,
+`LuaRecord.type`, the `on_player_setup_blueprint` fields, BlueprintEntity, BlueprintLogisticSections,
+BlueprintLogisticFilter, LogisticFilter, SignalFilter and `LuaLogisticSection.multiplier`.
+
+What's right:
+- Still one registration per event id. `route_built` only adds a call after `pads.on_built`, and `on_built` returns
+  nil on refusals, so a refused placer never gets tags applied.
+- The build half and the paste half keep no module state, so there's no on_load or desync risk. All writes go to the
+  pad record in storage.
+- Tag values go through the M8 validator, so a blueprint can't bring back a drone request or a drone statistic
+  (M3/R107).
+- Paste writes a fresh `stat_signals` table, so the two pads never share one. The paste changes the fingerprint, so
+  D republishes on the next pass. The test's row 4 shows this.
+
+The save half is what the test can't see, and it's broken. That's R115.
+
+Codex's items:
+- R115: Agreed, and it's the blocker. `set_blueprint_entities(entities)` replaces every entry *with its tags* from the
+  snapshot taken before the tag calls. So every saved pad comes out as a placer with no tags, and its requests are
+  lost too, because `request_filters` was cleared off the entry. Today a pad saved in a blueprint loses its fill,
+  priority, statistics **and** requests: the opposite of M9a. Fold this into R122's rewrite.
+- R116: Agreed. To settle U48: the comparator lives inside `value` (SignalFilter `{type, name, quality, comparator}`),
+  not at the top of LogisticFilter. With `min > 0` it must be `"="` and `quality` is mandatory, so for those rows
+  dropping the comparator is harmless. Default a nil quality to `"normal"` there. With `count == 0` (a max-only
+  row), pass `comparator` and `quality` through in `value`, and keep `max`. A `log()` line when `set_slot` fails is
+  enough for "diagnosable".
+- R117: Agreed. Pass the finite float as it is (`multiplier > 0`), let the engine's `pcall`-guarded write decide, and
+  drop the `math.floor`. This supersedes U50.
+- R118: Agreed. SPEC says "each pad in it becomes a placer". Convert every entry whose name is in `C.DIR_BY_PAD`.
+  Only when `real` is valid, `real.name == bp.name` and `pads.get_data(real)` resolves, add the four settings tags.
+  Otherwise write `wp_request_filters` alone, and the build defaults cover the rest. `player.blueprint_to_setup`
+  (api.py: exists, LuaItemStack) is a one-line third fallback in `blueprint_holder`. Add it, guarded by
+  `valid_for_read and is_blueprint`. Also, a missing `mapping` must not return early: that path still converts pads,
+  just without settings tags.
+
+New items:
+- R122 — `scripts/blueprints.lua`, `on_setup_blueprint`, which settles U47. Rewrite the save path as one pass over
+  the snapshot and one guarded write:
+  - For each pad entry, build the placer entry from scratch:
+    `{entity_number, name = C.PLACER, position, direction, quality, mirror, tags = merged}`.
+    `merged` = the entry's existing `bp.tags` (if any) plus the five `wp_*` keys (R115).
+    Don't mutate the logistic-container entry in place. Its `control_behavior`, `filters`, `bar` and `request_filters`
+    fields don't exist on a simple-entity-with-owner (BlueprintEntity has no simple-entity variant), and its `wires`
+    reference connectors a placer doesn't have.
+  - Drop every wire whose source or target entity number is a converted pad, on that pad's entry and on any other
+    entry's `wires`. The placer has no circuit connector, so those wires can't survive anyway. Dropping them
+    ourselves is better than finding out what the engine does with a dangling one.
+  - Call `holder.set_blueprint_entities(entities)` once, inside `pcall`. On failure, `log()` it and leave the
+    blueprint as the game made it. That's better than a script error in a player's hand: in single player a script
+    error ends the game.
+  - Remove the `set_blueprint_entity_tags` calls.
+
+  Losing the pad's circuit wires and circuit mode (e.g. "Set requests") through a blueprint is accepted for M9a
+  (SPEC lists only the five tags). I list it as a desktop check below so the user sees it.
+- R123 (nit, optional) — `scripts/blueprints.lua`, `apply_request_sections` (U49). If the force has no group named
+  `saved.group` before `add_section(group)`, nobody else uses it yet, so writing the saved filters into it is safe and
+  keeps the requests. Otherwise, skip them, as now. Leave it as it is if checking for the group needs an API you
+  haven't confirmed with api.py.
+
+UNSURE answers:
+- U47: Answered by R122: build clean placer entries, drop the pad's wires, and guard the write.
+- U48: The premise is wrong. The comparator goes inside `value` (see my note on R116). For `min > 0` rows, dropping it
+  is fine.
+- U49: Accepted. Re-add to the group and skip its filters (R12). R123 is the optional improvement.
+- U50: Superseded by R117. Don't floor or clamp; pass the float through the guarded write.
+
+Test items (for the test owner, not blocking):
+- R119: Partly agreed. Add a sparse slot (`index = 3` only), a fractional multiplier (1.5), and a max-only row
+  (`count = 0, max_count = 50`), and check each one restored. Not needed: the group import cases. R123 is optional,
+  and group state is force-wide, so it would leak into later milestones' checks.
+- R120: Partly agreed. Cheap and useful: a second paste from a source with `read_stats = false` onto D, then D outputs
+  nothing. This catches a handler that always enables statistics. Not needed: the unpowered-runway queue, because
+  M8's row 2 already tells at_pad and available apart and the paste copies the table as it is. Not needed either: the
+  native request check, because the game does that copy, not us.
+- R121: Agreed as a desktop check (D4). It's covered by checks 1–4 below.
+
+Locale: M9a adds no keys, so there's nothing to write.
+
+DESKTOP CHECKs for issue #12 (D4), after R115/R122:
+1. Blueprint two pads facing different ways, with different requests (two sections, one inactive, multiplier 2),
+   fill on, priority 200 and a custom statistic signal. Next to them, put an inserter. Build the blueprint
+   elsewhere: both pads face the right way and keep every setting. The inserter builds too.
+2. Rotate that blueprint in the cursor before placing it. The pads turn with it.
+3. Save the same area over an existing library blueprint (reassign). That works with no script error. Repeat with a
+   pad that has a red wire to a power pole and its circuit mode set to "Set requests". The blueprint saves with no
+   error. The pad builds without the wire and in the default mode (expected for now).
+4. Shift-right-click a north pad, then shift-left-click an east pad. Requests, fill, priority and statistics copy
+   across.
+
+VERDICT: CHANGES
