@@ -41,6 +41,7 @@ WePlayLongHaulLogistics/
   scripts/
     constants.lua    names and numbers from this SPEC (prototype names, tiers, intervals, power, colors)
     remote.lua       the `wp-long-haul` remote interface (grows each milestone)
+    migrate.lua      M10: bringing 1.x saves over (issue #20)
     pads.lua         M2  building, removing, rotating, the pad registry, hidden helpers
     docking.lua      M3  drone slots, research tiers, payload, stripping drone requests
     flights.lua      M4  launch queue, power gating, Flight Library calls, arrival, rerouting
@@ -54,7 +55,7 @@ WePlayLongHaulLogistics/
 `require` paths: `require("scripts.pads")`. Modules may require each other (e.g. dispatcher needs flights to queue jobs),
 but avoid loops: constants <- pads <- docking <- flights <- dispatcher/rebalancing <- gui/circuits/blueprints.
 
-## The Flight Library (dependency `WePlayFlightLib >= 0.1.9`)
+## The Flight Library (dependency `WePlayFlightLib >= 0.2.1`)
 Source to read: `/home/user/projects/factorio-api/libs/WePlayFlightLib/flight.lua` and its `README.md`.
 Use it with `local Flight = require("__WePlayFlightLib__/flight")`. You need only:
 `Flight.new(opts)`, `Flight.fly_to_pad(f, to_pos, to_dir_vector, opts)`, `Flight.dir_vector(direction)`,
@@ -356,6 +357,47 @@ iron, B at (60, 0); power A (2 MJ each poll) after `send(A, B, iron, 50)`.
 | 3 | The icons go when the drone lands | The drone lands at B (B has the 50 iron) | Look at the render objects | no `item/iron-plate` sprite is left |
 
 About 6 checks.
+
+### M10: migrating 1.x saves (issue #20 · written by Claude · tests: Claude · `scripts/migrate.lua`, `control.lua`, `scripts/remote.lua`)
+Supersedes D5 for saves that last ran 1.x: `on_configuration_changed` calls `migrate.from_1x()` when
+`event.mod_changes[script.mod_name].old_version` is below 2.0.0, before the pad sweep.
+
+**Audit (1.1 on `main` vs v2).** Same storage tables (`pads`, `by_unit`, `flights`, `launching`, `open`,
+`force_tier`, `next_id`, `next_flight_id`, `dispatch_round`), same GUI root (`wp_long_haul_panel`), same pad
+fields and the same flight fields (Flight Library tables + `id, dest_id, cargo, kind, to`, icons
+`r_icon_bg/r_icon/r_icon_quality`). What 1.x could leave missing or different:
+- `priority`: 1.1 only set it from blueprint tags (nil = default) -> `C.DEFAULT_PRIORITY`.
+- `next_launch_tick`, `spike_until`: reset (0 / nil); power usage back to idle.
+- `signal_cache`, `signal_error_logged`: reset, so M8 republishes the statistics.
+- `stat_signals`: rebuilt per `C.STATS`, keeping any signal the player picked.
+- `fill`: normalised to a boolean. `direction`: re-read from the pad's prototype name.
+- `storage.show_routes`, `storage.dispatch_rot`: removed (1.x leftovers).
+
+**What happens to things in motion.**
+- Every flight lands at once: cargo into its destination pad's chest (spill what doesn't fit), drone docked
+  there (or into the chest when the slots are full). No destination: the nearest pad on its surface; no pad
+  at all: drone and cargo spill where it was. All its render objects (including culled ones in `f.held` and
+  any 0.2.x coasting projectile) are destroyed. `storage.flights` ends empty.
+- Every queued job goes back to its own pad: drone docked (or into the chest), cargo into the chest.
+  `storage.launching` ends empty.
+- Every pad's `inbound` and `inbound_drones` start from zero (nothing is in flight or queued any more).
+- Open 1.x pad panels are destroyed and `storage.open` cleared; v2 builds its own on the next open.
+
+**Remote (tests only):** `migrate_1x()` runs `migrate.from_1x()` on the spot.
+
+**Test plan for M10** (`_dev/tests/WePlayLongHaulLogistics/M10.lua`, written by Claude). Pads A at (-80, 0) with
+3 drones and 200 iron, B at (80, 0). Two `send(A, B, iron, 50)`, power A until one drone is in the air and one
+job waits on A's runway, then `migrate_1x()`.
+
+| # | Expect after the migration |
+|---|---|
+| 1 | `flights() == 0`, A's queue is 0 |
+| 2 | B has 1 drone docked and 50 iron; A has 2 drones docked and 150 iron |
+| 3 | `inbound_drones` is 0 on both pads |
+| 4 | no `animation` render objects from the mod are left; nothing was spilled |
+| 5 | a new `send(A, B, iron, 25)` still lands (B ends with 75 iron) |
+
+About 13 checks. Desktop check (#12): load a real 1.1.0 save with drones flying and update to 2.x.
 
 ## End of every milestone
 Update STATUS.md, run the milestone test, and finish with the RESULT line (see WORKFLOW.md).

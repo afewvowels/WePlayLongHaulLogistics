@@ -9,6 +9,7 @@ local flights = require("scripts.flights")
 local dispatcher = require("scripts.dispatcher")
 local rebalancing = require("scripts.rebalancing")
 local circuits = require("scripts.circuits")
+local migrate = require("scripts.migrate")
 
 local M = {}
 
@@ -57,6 +58,9 @@ function M.register()
     -- M8 (SPEC remote table): the pad's statistics controls — read_stats flag and the
     -- four signal choices, exactly like the panel's checkbox and pickers (M7b).
     set_stats = circuits.set_stats,
+    -- Issue #20 (tests only): run the 1.x save migration right now, as if the save had
+    -- just been loaded from 1.x: lands every drone in the air, refunds runway queues.
+    migrate_1x = migrate.from_1x,
   })
 end
 
