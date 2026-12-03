@@ -3,7 +3,7 @@ Written by the orchestrator. Don't edit by hand.
 
 **Mod:** WePlayLongHaulLogistics  
 **Status:** running  
-**Updated:** 2026-12-03 01:18
+**Updated:** 2026-12-03 01:21
 
 To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. To resume: delete it and run `python3 /home/keith/ai-projects/orchestrator/orchestrate.py run WePlayLongHaulLogistics`.
 
@@ -22,9 +22,12 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 | M7b the panel's controls (issue #17 · part o | done | 1 | 3 | 0 | RESULT: M7b PASSED |
 | M8 circuit network (issue #9 · tests: junio | done | 1 | 2 | 0 | RESULT: M8 PASSED |
 | M9a blueprints and settings paste (issue #18 | done | 1 | 4 | 1 | RESULT: M9a PASSED |
-| M9b polish (issue #19 · part of #10 · tests: | review | 1 | 1 | 0 | RESULT: M9b PASSED |
+| M9b polish (issue #19 · part of #10 · tests: | done | 1 | 1 | 0 | RESULT: M9b PASSED |
 
 ## Events (newest first)
+- 2026-12-03 01:21  M9b: _dev compacted for the next milestone: REVIEW + STATUS 68 KB -> 18 KB (history in _dev/archive/)
+- 2026-12-03 01:21  M9b: every part of #10 is approved (M9a, M9b) - closed it
+- 2026-12-03 01:21  M9b: VERDICT APPROVED
 - 2026-12-03 01:18  M9b: codex first pass recommends CHANGES
 - 2026-12-03 01:17  M9b: review round 1 by codex then claude
 - 2026-12-03 01:17  M9b: junior exited 0; orchestrator ftest -> RESULT: M9b PASSED
@@ -102,6 +105,3 @@ To pause: `touch /home/user/projects/mods/WePlayLongHaulLogistics/_dev/PAUSE`. T
 - 2026-12-02 23:28  M8: test-writer (junior) attempt 1
 - 2026-12-02 23:28  M8: the test has no [M8] checks yet - the test-writer goes first
 - 2026-12-02 23:28  run started (M0 to M9b)
-- 2026-12-02 23:28  new milestone(s) from SPEC.md: M9a, M9b
-- 2026-12-02 23:28  milestone(s) no longer in SPEC.md, dropped: M9
-- 2026-12-02 23:15  finished the requested range (M0 to M7b)

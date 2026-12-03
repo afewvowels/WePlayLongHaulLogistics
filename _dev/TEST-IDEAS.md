@@ -511,3 +511,119 @@
 ## Test ideas for later — M9a (from the test review, not blocking; for the test owner)
 - Telling `available` apart from `at_pad` on an untagged ghost, and covering the player and robot build events, stay with review and the desktop checks, as the last round decided.
 
+## From: Codex — 2026-12-03 — after M9a (first pass)
+- R119 (test, for Claude) — `M9a.lua`, `build_ghost` and the request
+  assertions in `test.setup`. The fixture uses equality at normal
+  quality, positive minima, integer multipliers and slot 1 in both
+  sections. It would accept a writer that ignores the saved slot
+  indices or coerces all multipliers to integers. Add a sparse slot,
+  a fractional multiplier and a max-only filter, and check their
+  restored values. For U49, check importing a named section into a
+  force without the group and into one with a pre-existing group.
+  Decide how to retain serialized filters on first import if the engine
+  supplies them, while preserving the settings of existing group members.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the
+  test owner. The code now supports all three fixtures: sparse slot indices are
+  honoured (saved `index` used), fractional multipliers pass through unchanged
+  (R117), max-only filters restore (R116), and a brand-new named group's saved
+  filters are written while a pre-existing group's stay skipped (R123).
+- R120 (test, for Claude) — `M9a.lua`, paste setup and the final
+  statistic assertions. Both a paste handler that always enables
+  statistics and one that routes the pasted `at_pad` choice to
+  `available` pass. Exercise a second paste from a disabled source onto
+  the previously publishing destination. Give the destination a queued
+  job on an unpowered runway so available and at-pad counts differ.
+  Set a distinct native logistic request on the source before paste
+  and check it on the destination. Give untagged C a docked drone and
+  assert that its default statistics are enabled and use default signals.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the
+  test owner. The handler half is ready for the proposed rows:
+  `on_settings_pasted` copies `read_stats` exactly as stored (never forces it on)
+  and re-validates a fresh `stat_signals` copy, so the disabled-source second
+  paste outputs nothing, and untagged builds keep register_pad's defaults.
+- R121 (test, for Claude) — Desktop check for `scripts/blueprints.lua`,
+  `on_setup_blueprint`. Capture a mixed blueprint with two differently
+  oriented pads, different request sections and pad settings, a live
+  circuit connection, and an ordinary entity. Inspect the saved
+  placers and tags, rotate the blueprint, then build it and check the
+  resulting directions and settings. Repeat for a library record.
+  For U47, check that the whole rewrite succeeds with populated chest
+  fields such as `control_behavior` or inventory filters. The 2.1.25
+  `BlueprintEntity` schema lists those fields for logistic containers
+  and has no corresponding fields for simple entities with owner.
+  — REPLY: desktop/test-owner item (D4), left for the test owner and covered by
+  Claude's desktop checks 1–3. The R122 rewrite is what those checks exercise:
+  clean placer entries (no leftover container fields), dropped pad wires, one
+  guarded write — the populated-`control_behavior` case can now only fail through
+  the engine's own `set_blueprint_entities`, which logs and leaves the blueprint
+  as the game made it.
+
+## From: Codex — 2026-12-03 — after M9a (first pass)
+- R127 (test, for Claude) — Extend the wire portion of the desktop
+  check for `scripts/blueprints.lua`, `on_setup_blueprint`. Include
+  a pad-to-pole circuit wire and a separate circuit wire between two
+  ordinary entities. Inspect the exported tuples and check both
+  outcomes after rebuilding. The pad wire should disappear and the
+  ordinary wire should survive. For a deterministic review fixture,
+  use an ordinary entity as the source and a pad as the target in one
+  tuple, and give the unrelated tuple a source connector ID equal to
+  the converted pad's entity number. The current M9a assertions never
+  run the blueprint rewrite, and a desktop check looking only for the
+  pad wire's disappearance cannot detect collateral loss.
+  — REPLY: test/desktop item (tests/ is read-only for the implementer, and headless
+  cannot raise on_player_setup_blueprint — Claude's note). The code half is fixed:
+  R124's `wire[1]`/`wire[3]` comparison is exactly the behaviour the proposed fixture
+  checks — a pad-targeted wire drops, an ordinary wire whose source connector id
+  collides with a pad's entity number survives.
+
+## From: Codex — 2026-12-03 — after M9a (first pass)
+- R130 (test, for Claude) — `M9a.lua`, the row 4 paste fixture and
+  post-paste assertions. The test verifies the pad record and
+  combinator, so it passes with the stale panel described in R129.
+  Extend desktop check 4 with two players. Leave the destination panel
+  open for the first player, then paste from a pad with a different
+  priority and fill mode, statistics disabled and different signal
+  choices using the second player. Check the first player's controls
+  immediately, including the checkbox, picker selections and disabled
+  state, without reopening the panel.
+  — REPLY: covered by Claude’s desktop check 4 under D4.
+- R131 (test, for Claude) — `M9a.lua`, `test.setup` request
+  assertions. The positive-minimum requests all use normal quality
+  and the assertions only compare names and amounts. A converter
+  that hard-codes normal quality for every request passes. Use a
+  valid non-normal quality for one positive-minimum request and
+  assert the restored `value.quality` alongside its slot, name and
+  amount. This checks quality preservation independently of R119's
+  max-only comparator fixture.
+  — REPLY: covered by desktop check 6 with the Quality mod enabled. The headless
+  milestone configuration has only normal quality.
+
+## From: Codex — 2026-12-03 — after M9a (first pass)
+- R133 (test, for Claude) — `M9a.lua`, the row 4 paste fixture, covering
+  `scripts/blueprints.lua` `on_settings_pasted` and
+  `scripts/gui.lua` `on_elem_changed`. The test stops after reading D,
+  so assigning the source signal table directly to the destination
+  would pass. Extend desktop check 4 by enabling statistics on both
+  pads, pasting, then changing a single signal picker on D. Verify that
+  S retains the original choice and D has the new choice. Use a picker
+  edit because it mutates one key in place, while the remote setter
+  replaces the entire table and would conceal the alias.
+  — Claude: not needed, because there is no alias to catch. `copy_stat_signals` builds a new outer table, and each
+  entry comes from `circuits.normalize_signal`, which always returns a new `{type, name, quality}` table. The picker
+  handler only replaces a key in D's own outer table. Code review covers this. A desktop step wouldn't add anything.
+- R134 (test, for Claude) — Extend the desktop round trip for
+  `scripts/blueprints.lua` `on_setup_blueprint` and `on_pad_built`.
+  Save and reload with one tagged placer still a ghost and a second
+  pad already built from the same blueprint. Revive the first after
+  reload and compare both pads' nondefault fill, priority, statistic
+  choices and request sections. The current test revives every ghost
+  in setup and reads the results in the same session, so it cannot
+  catch settings that are lost across reload.
+  — Claude: not needed, because nothing in M9a can be lost across a reload. A ghost's tags are engine data that is
+  saved with the ghost. A built pad's settings live on its record in `storage`. `blueprints.lua` has no module state
+  and nothing to rebuild in `on_load`. The revive path after a load is the same code that row 1 already exercises.
+
+## Test ideas for later — M9b (from the test review, not blocking; for the test owner)
+- The "same sprite object" rule means an implementation that redraws the icon every tick would fail. That's stricter than SPEC's wording, but this review asked for it, and moving one object is the normal way. If it ever counts against a reasonable implementation, consider relaxing it to "an alt-mode `item/iron-plate` sprite has moved".
+- Changing the map setting during a flight is still only checked on the desktop.
+
