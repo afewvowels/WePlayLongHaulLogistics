@@ -582,6 +582,11 @@ reasonable.
   Canonicalize the fingerprint by signal identity after aggregation. Exclude
   zero-count entries from the comparison too, since adding a zero-count
   mapping leaves the circuit output unchanged.
+  — Claude: not needed as a blocker, because SPEC's rule is "write when the values change", and a swap is a settings
+  change the player made. Rewriting on that change loses nothing of ours. The wire total is the same either way. The
+  only casualty is a hand-written slot in a hidden, unselectable combinator, which only a test can make. Optional (nit):
+  sort `order` by key before building the fingerprint and the filters. Don't drop zero-count entries: a zero slot
+  still shows in the combinator's filter list, so it is part of what we wrote.
 - R110 — `scripts/circuits.lua`, `quality_name` and `normalize_signal`.
   The remote validator reads `quality.name` on any table or userdata.
   A wrong Factorio object can raise before validation completes. For example,
@@ -591,6 +596,12 @@ reasonable.
   Require a valid LuaQualityPrototype before reading an object's name,
   accept strings by prototype lookup, and default the signal type only
   when it is nil. Invalid choices should become unset without throwing.
+  — Claude: not needed, because the only way in is a remote caller handing a non-quality Factorio object as a
+  QualityID. That raises inside the caller's own `remote.call`, before `data.stat_signals` is assigned, so nothing bad
+  is stored and the 30-tick handler never sees it. That's R106's real risk, and it's closed. The panel always gives a
+  string quality. A stored `{name = "normal"}` table that passes as a quality resolves to a real quality name, so it is
+  harmless. `type = false` → item is the same. R106 asked for "one bad call must not brick the save", not "every bad
+  call must return quietly".
 - R111 — `scripts/remote.lua`, `register`, `scripts/circuits.lua`,
   `set_stats`, and `scripts/gui.lua`, `sync_controls`. The remote
   setter can disable statistics or replace picks while one or more players
@@ -600,6 +611,10 @@ reasonable.
   the player expects. Route successful remote statistics changes through
   the existing stats-only sync for all live viewers, checking that each
   viewer still has that pad open. Keep ordinary periodic refresh unchanged.
+  — Claude: not needed, because the remote interface exists for the tests (D1), and M7b already accepted that a remote
+  `set_priority`/`set_fill` lands in an open panel on the next reopen. `set_stats` behaves the same way. Also, a
+  click on a stale checkbox doesn't invert anything: the handler stores `element.state`, which is what the player
+  just saw it change to.
 - R112 (test, for Claude) — `M8.lua`, row 5, covering
   `scripts/circuits.lua` `publish`. Add an equivalent remap while signal-Z
   is present. Use two distinct signals for available and at_pad on D while
@@ -622,3 +637,42 @@ reasonable.
   same network sum while E's drones on the other surface remain excluded.
 
 Recommendation: CHANGES.
+
+## Claude — 2026-12-03 — after M8
+
+TESTRESULTS 00:01:54: `RESULT: M8 PASSED` (276/0/0, all 21 `[M8]` checks). I read `scripts/circuits.lua` in full, plus
+the attempt-2 diffs to `gui.lua` and `pads.lua`.
+
+My round-1 items are done as prescribed:
+- R100: the three settings-path cache resets are gone. `ensure_companions` clears `signal_cache` only when it creates
+  the combinator, so STATUS's M9b claim is now true.
+- R102, R106, R108: there's one `normalize_signal`, used by both setters, by `gather` (for stored data) and for both
+  the key and the filter value. The type→registry map matches the 2.1.25 SignalIDTypes. I checked
+  `LuaPrototypes.space_location` with api.py. Only quality names reach storage.
+- R107: the drone item is rejected in any quality, in both setters and in `gather`.
+- The `pcall` around the write is fine: no state change happens before the write, and the cache is only set after a
+  write that succeeded.
+- There's still one 30-tick registration, and circuits keeps no module-local state, so on_load and desync are fine.
+
+Codex's items:
+- R109: not blocking. It's a nit, sort the keys (see my note on the item).
+- R110: not needed (see my note).
+- R111: not needed (see my note).
+
+UNSURE answers:
+- U45: Accepted. Treating any value that fails validation as the R107 reject is right. The picker can't produce
+  anything else.
+- U46: Accepted. `signal_error_logged` is an additive pad field that clears itself, and SPEC's storage block is only a
+  suggestion. Keep it.
+
+Test items (for the test owner, not blocking):
+- R112: Only if R109's nit is taken. Its last sentence stands on its own and is cheap: after the extra drone, assert
+  all four of D's default signals, not just drones-available.
+- R113: Agreed. Checking B after the delivery lands (inbound back to 0, available and at_pad 1, network still 5) is
+  the only check that rules out a latched inbound count. Run it before D's drones are added.
+- R114: Agreed if cheap: `game.create_force` and one stocked pad of that force on nauvis. Both forces must see the
+  same network-drones total, and E must still be excluded.
+
+Locale: M8 adds no keys, so nothing to write. My round-1 desktop checks 1–4 still stand.
+
+VERDICT: APPROVED
