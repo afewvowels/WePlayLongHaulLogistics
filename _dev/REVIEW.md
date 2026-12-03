@@ -337,3 +337,84 @@ VERDICT: APPROVED
 
 ## Test ideas for later — M9a (from the test review, not blocking; for the test owner)
 - Telling `available` apart from `at_pad` on an untagged ghost, and covering the player and robot build events, stay with review and the desktop checks, as the last round decided.
+
+## Codex — 2026-12-03 — after M9a (first pass)
+
+The 00:24:28 run reports `RESULT: M9a PASSED` (293 passed, 0 failed,
+0 pending, 16 tagged M9a checks). The runner test matches the repository
+copy. All five build events still have one registration each, and the two
+new handlers keep no mutable state outside pad storage. Build and paste
+check entity validity before using pad data. The findings below come from
+code review and the local Factorio 2.1.25 API. The desktop capture path
+remains unverified in-game.
+
+- R115 — `scripts/blueprints.lua`, `on_setup_blueprint`. The handler takes
+  an entity-list snapshot, writes tags onto the live blueprint with
+  `set_blueprint_entity_tags`, then replaces the live entity list with
+  the older snapshot. The changed entries in that snapshot never get
+  `bp.tags`, so the replacement can leave placers with no pad settings or
+  requests. Write the five keys into each entry's `bp.tags`, preserving
+  unrelated keys, and submit the transformed entity list once. This is
+  also how v1 submits its tags. The hand-authored ghost fixtures bypass
+  the failing save path entirely.
+- R116 — `scripts/blueprints.lua`, `request_filter` and
+  `apply_request_sections`. The converter drops max-only filters
+  (`count = 0` with a finite `max_count`) and omits the quality comparator.
+  Factorio 2.1.25 takes the comparator in `LogisticFilter.value`
+  (`SignalFilter`), so U48's concern applies only to a top-level
+  comparator. For a nonzero minimum, the API requires an explicit
+  quality and equality. The current code can submit nil quality and
+  silently lose the slot, while v1 supplies normal quality when absent.
+  Restore zero-minimum filters, preserve quality conditions where the
+  runtime allows them, and use the v1 fallback when a positive minimum
+  has no quality. Keep the drone-item exclusion. A rejected write of
+  an otherwise supported request should be diagnosable.
+- R117 — `scripts/blueprints.lua`, `apply_request_sections`. U50's
+  integer conversion changes valid serialized multipliers. Both
+  `LogisticSection.multiplier` and `LuaLogisticSection.multiplier`
+  are floats in 2.1.25. A saved multiplier of 1.5 is written as 1,
+  and a value below 1 is discarded before the engine can validate it.
+  Pass the original finite float to the API and let the engine enforce
+  its range.
+- R118 — `scripts/blueprints.lua`, `on_setup_blueprint` and
+  `blueprint_holder`. Conversion currently depends on a live registered
+  mapping entry, so a missing, invalid, or unregistered source leaves
+  the directional chest prototype in the blueprint. The API explicitly
+  warns that the mapping becomes incorrect if another mod changes the
+  blueprint. Convert entries identified by pad prototype even without
+  pad data, retain their serialized requests, and let absent settings
+  use build defaults. Check the mapped source's prototype before using
+  its settings. For cases with neither a usable stack nor a record,
+  retain v1's guarded `blueprint_to_setup` and cursor-stack fallback
+  if that capture route is supported by the desktop game.
+- R119 (test, for Claude) — `M9a.lua`, `build_ghost` and the request
+  assertions in `test.setup`. The fixture uses equality at normal
+  quality, positive minima, integer multipliers and slot 1 in both
+  sections. It would accept a writer that ignores the saved slot
+  indices or coerces all multipliers to integers. Add a sparse slot,
+  a fractional multiplier and a max-only filter, and check their
+  restored values. For U49, check importing a named section into a
+  force without the group and into one with a pre-existing group.
+  Decide how to retain serialized filters on first import if the engine
+  supplies them, while preserving the settings of existing group members.
+- R120 (test, for Claude) — `M9a.lua`, paste setup and the final
+  statistic assertions. Both a paste handler that always enables
+  statistics and one that routes the pasted `at_pad` choice to
+  `available` pass. Exercise a second paste from a disabled source onto
+  the previously publishing destination. Give the destination a queued
+  job on an unpowered runway so available and at-pad counts differ.
+  Set a distinct native logistic request on the source before paste
+  and check it on the destination. Give untagged C a docked drone and
+  assert that its default statistics are enabled and use default signals.
+- R121 (test, for Claude) — Desktop check for `scripts/blueprints.lua`,
+  `on_setup_blueprint`. Capture a mixed blueprint with two differently
+  oriented pads, different request sections and pad settings, a live
+  circuit connection, and an ordinary entity. Inspect the saved
+  placers and tags, rotate the blueprint, then build it and check the
+  resulting directions and settings. Repeat for a library record.
+  For U47, check that the whole rewrite succeeds with populated chest
+  fields such as `control_behavior` or inventory filters. The 2.1.25
+  `BlueprintEntity` schema lists those fields for logistic containers
+  and has no corresponding fields for simple entities with owner.
+
+Recommendation: CHANGES.
