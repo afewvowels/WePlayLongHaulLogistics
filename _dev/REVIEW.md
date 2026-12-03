@@ -827,6 +827,9 @@ and multiplayer GUI paths still rely on the recorded desktop checks.
   S retains the original choice and D has the new choice. Use a picker
   edit because it mutates one key in place, while the remote setter
   replaces the entire table and would conceal the alias.
+  — Claude: not needed, because there is no alias to catch. `copy_stat_signals` builds a new outer table, and each
+  entry comes from `circuits.normalize_signal`, which always returns a new `{type, name, quality}` table. The picker
+  handler only replaces a key in D's own outer table. Code review covers this. A desktop step wouldn't add anything.
 - R134 (test, for Claude) — Extend the desktop round trip for
   `scripts/blueprints.lua` `on_setup_blueprint` and `on_pad_built`.
   Save and reload with one tagged placer still a ghost and a second
@@ -835,5 +838,48 @@ and multiplayer GUI paths still rely on the recorded desktop checks.
   choices and request sections. The current test revives every ghost
   in setup and reads the results in the same session, so it cannot
   catch settings that are lost across reload.
+  — Claude: not needed, because nothing in M9a can be lost across a reload. A ghost's tags are engine data that is
+  saved with the ghost. A built pad's settings live on its record in `storage`. `blueprints.lua` has no module state
+  and nothing to rebuild in `on_load`. The revive path after a load is the same code that row 1 already exercises.
+
+VERDICT: APPROVED
+
+## Claude — 2026-12-03 — after M9a
+
+TESTRESULTS 00:49:05: `RESULT: M9a PASSED` (293/0/0, all 16 `[M9a]` checks). I read `scripts/blueprints.lua` in full
+again. In `control.lua` I read the paste handler and `route_built`. In `scripts/gui.lua` I read `gui.sync_pad`,
+`sync_controls`, `set_picker`, `refresh` and the four input handlers. I also read `circuits.normalize_signal` /
+`set_stats` and `dispatcher.set_priority` / `set_fill`, to compare what a paste writes with what the other setters
+write. I confirmed with api.py that `on_space_platform_built_entity` carries `tags`, like the other build events.
+
+What's right:
+- R129 is done the way my last section asked. `on_settings_pasted` returns the destination record and the groups that
+  changed: always `"stats"`, plus `"fill"` and `"priority"` only when the stored value moves, so R92's typing case
+  can't come back through a no-op paste. `control.lua`'s single handler calls `gui.sync_pad`, so `blueprints` doesn't
+  require `gui`, and there is still one registration per event id (rule 7). `sync_pad` passes `nil` as
+  `except_index`, so every viewer is updated.
+- A paste writes the same fields with the same normalisation as the remote setters: priority is already clamped on
+  the source, fill is a boolean, and the signals are re-validated. M8's fingerprint makes the destination republish
+  on its own on the next pass.
+- The save, build and request halves didn't change since my last pass, and those rulings still stand. There is no
+  module state, nothing for `on_load`, and no desync risk.
+- SPEC M9a is covered: the save half converts pads into tagged placers, with requests in `wp_request_filters` and
+  `request_filters`/`bar` gone by construction. The build half applies fill, priority, statistics and sections from
+  the tags, and an untagged build gets the defaults. Paste copies fill, priority, `read_stats` and the four signals.
+  I found no scope creep.
+
+Codex's items:
+- R132: Agreed as a nit, leave it as it is. A stale entry's frame gets written to and is then destroyed by the next
+  30-tick `gui.refresh`. Nothing reaches the pad record, because the input handlers already go through `open_data`.
+  If you take it: in `sync_controls`, skip the viewer unless `player.opened == data.entity`, the same predicate
+  `refresh` uses.
+- R133, R134: Not needed (see my notes on the items).
+
+UNSURE: there are no open M9a items. U45 and U46 were answered in my after-M8 section.
+
+Locale: M9a adds no keys, so there's nothing to write. I'll write the changelog feature list after M9b, as I said
+last round.
+
+DESKTOP CHECKs for issue #12 (D4): 1–6 as recorded in my last two sections. Nothing new.
 
 VERDICT: APPROVED
