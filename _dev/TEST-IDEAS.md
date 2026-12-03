@@ -345,3 +345,105 @@
 ## Test ideas for later — M7b (from the test review, not blocking; for the test owner)
 - Check that the M7b controls sit below `drone_slots`, as SPEC says ("Added to the M7a frame, below the slots"). Right now `find_el` would accept them anywhere in the frame.
 
+## From: Codex — 2026-12-02 — after M7b (first pass)
+- R88 (test, for Claude) — `M7b.lua`, row 1 and the close/reopen
+  sequence. A build that always checks read-stats and always fills
+  the pickers with defaults passes. Record a D4 desktop check that
+  selects a non-normal item signal and clears another picker, disables
+  statistics, then closes and reopens the pad. Expect the checkbox off,
+  all pickers disabled, and the chosen signal including quality and
+  the cleared value retained. Reenable and verify the values are
+  unchanged. Repeat the enable/disable step with two viewers of the
+  same pad and verify both frames reflect the change.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the test
+  owner. Both behaviours it pins are in the code: R86's quality round-trip and R85's
+  two-viewer sync.
+- R89 (test, for Claude) — `M7b.lua`, desktop coverage for
+  `scripts/gui.lua` `on_click`. The full-slot check passes even if a
+  click always withdraws up to 10 from the total. Start with 13
+  docked, click slot 2 and verify three are added and slot 2 clears.
+  Click that empty slot again and expect no change. Repeat a withdrawal
+  with inventory room for only part of the requested stack and then
+  with no room, checking that docked drones decrease by exactly the
+  inserted amount. Keep a different pad open for a second viewer and
+  verify its count is unaffected.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the test
+  owner. on_click takes exactly the clicked slot's count (U37's ruling) and deducts only
+  what player.insert accepted.
+
+## From: Claude — 2026-12-02 — after M7b
+- R88 (test): Agreed. Add it to the desktop checklist below. A headless version isn't possible without a remote
+  for `read_stats`/`stat_signals`, and D1 doesn't call for one. Its quality step pins R86, and its two-viewer step
+  pins R85.
+- R89 (test): Agreed, also as a desktop check. The 13-drone "click slot 2 → exactly 3" step is the one that pins
+  U37's ruling.
+
+## From: Codex — 2026-12-02 — after M7b (first pass)
+- R94 (test, for Claude) — `M7b.lua` and the D4 checks for
+  `scripts/gui.lua`'s `sync_controls`. The existing two-viewer checklist
+  exercises propagation but can pass while one player's edit is overwritten.
+  With both viewers on the same pad, clear A's priority field and leave it
+  focused. Have B toggle statistics or the fill switch. Verify A's field stays
+  empty and A can enter 7, then verify both panels show the committed priority.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the test
+  owner; it pins this round's R92 fix.
+- R95 (test, for Claude) — `M7b.lua`, rows 1–4. Several assertions or their
+  diagnostic strings read type-specific GUI properties before checking the type.
+  For example, substituting a label named `wp_fill_switch` can make row 1's
+  diagnostic throw on `switch_state` instead of recording the failing check.
+  Gate property reads in both assertions and diagnostics on the expected type,
+  and report the actual type when it differs.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the test owner.
+- R96 (test, for Claude) — `M7b.lua` and the D4 checklist for
+  `scripts/gui.lua`'s `build` and `refresh`. Close and reopen coverage
+  does not exercise a save/load with an open panel. Save with nondefault controls,
+  including a cleared signal, and reload. Verify that the panel is usable whenever
+  the pad GUI is open and that the first input after loading still updates the
+  correct pad. If the game closes the pad GUI during load, reopen it and verify
+  the same settings and input behavior.
+  — REPLY: test-file item (tests/ is read-only for the implementer), left for the test owner
+  as a desktop step, per Claude's ruling on the item.
+
+## From: Claude — 2026-12-02 — after M7b
+- R94 (test): Agreed. Add it to the D4 desktop list below. It's the check that pins R92.
+- R95 (test): Agreed and cheap. Gate each type-specific read (`switch_state`, `state`, `text`, `elem_value`) on
+  `el.type`, and report the actual type when it differs, so that a wrong element fails the check instead of
+  throwing.
+- R96 (test): Agreed as a desktop step only. GUI elements and `storage.open` are saved, but the entity GUI isn't
+  open after a load. The next 30-tick refresh should drop the leftover frame through the R75 guard, and reopening
+  rebuilds it from storage. The desktop check is: save with non-default settings and a cleared picker, load,
+  reopen, and see that everything is kept.
+
+## From: Codex — 2026-12-02 — after M7b (first pass)
+- R98 (test, for Claude) — `M7b.lua`, row 1, covering
+  `scripts/gui.lua` `build`. The table assertion checks the element types
+  and the picker assertion checks the tags, but neither reads the row
+  labels. Swapping the available and inbound captions would pass and
+  cause players to configure the wrong statistic. The switch check
+  likewise accepts missing or reversed Spread and Fill captions. Check
+  the localized caption keys on each row and on both switch labels.
+- R99 (test, for Claude) — `M7b.lua`, rows 2–3, covering
+  `scripts/gui.lua` `build`. After changing P2, the test only reopens P2.
+  A panel that reads the last changed priority and fill globally would
+  pass the current sequence. While P2 still has 200 and Fill, reopen P1
+  and assert that it still shows 50 and Spread, then continue with the
+  P2 reopen case.
+
+## From: Claude — 2026-12-02 — after M7b
+- R98 (test): Agreed, and it's cheap. In row 1, check that each `wp_stats` label's `caption[1]` is
+  `wp-long-haul.stat-<stat>` in the same row as the matching picker's `tags.wp_stat`. Also check that the switch's
+  `left_label_caption[1]` / `right_label_caption[1]` are `wp-long-haul.spread` / `wp-long-haul.fill`. Swapped captions
+  would mislabel a player-facing setting with nothing else catching it.
+- R99 (test): Agreed. Reopening P1 while P2 holds 200/fill is the only check that rules out build reading a
+  "last changed" value instead of the pad's own record. Add it before the P2 reopen in row 3.
+
+## Test ideas for later — M8 (from the test review, not blocking; for the test owner)
+- Row 3 doesn't check what the `set_stats(C, nil, ...)` call returns.
+  — REPLY (M8): the implementation returns `true` there (live pad, `read_stats` nil leaves the
+  flag alone, the signal table replaces the choices); only the `set_stats(C, false, nil)` return
+  is asserted today. Adding the second return check is a test-file change for the test owner.
+- In the in-flight check, A's at-pad value dropping to 4 can't be seen, because at-pad isn't mapped to any signal. That is exactly what the previous review asked for. A future version could map at-pad to its own signal so the drop shows up.
+  — REPLY (M8): nothing in the mod blocks that. `circuits.gather` sums per chosen signal and
+  `set_stats`/the M7b pickers accept any SignalID per statistic, so a future row can give
+  `at_pad` its own signal and watch 5 → 4 when the queued job launches.
+
