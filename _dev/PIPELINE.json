@@ -244,9 +244,9 @@
     },
     "M9b": {
       "title": "polish (issue #19 \u00b7 part of #10 \u00b7 tests: junior \u00b7 `scripts/flights.lua`, `control.lua`)",
-      "phase": "implement",
+      "phase": "review",
       "attempts": 1,
-      "review_rounds": 0,
+      "review_rounds": 1,
       "escalations": 0,
       "last_ftest": "RESULT: M9b PASSED",
       "base_commit": "41af52616e0e8229775f1ce645f31ce7464d527f",
@@ -264,6 +264,8 @@
     }
   },
   "events": [
+    "2026-12-03 01:18  M9b: codex first pass recommends CHANGES",
+    "2026-12-03 01:17  M9b: review round 1 by codex then claude",
     "2026-12-03 01:17  M9b: junior exited 0; orchestrator ftest -> RESULT: M9b PASSED",
     "2026-12-03 01:08  M9b: junior attempt 1/5",
     "2026-12-03 01:08  M9b: test approved - the implementer starts",
@@ -341,8 +343,6 @@
     "2026-12-02 23:28  run started (M0 to M9b)",
     "2026-12-02 23:28  new milestone(s) from SPEC.md: M9a, M9b",
     "2026-12-02 23:28  milestone(s) no longer in SPEC.md, dropped: M9",
-    "2026-12-02 23:15  finished the requested range (M0 to M7b)",
-    "2026-12-02 23:15  M7b: _dev compacted for the next milestone: REVIEW + STATUS 56 KB -> 35 KB (history in _dev/archive/)",
-    "2026-12-02 23:15  M7b: every part of #8 is approved (M7a, M7b) - closed it"
+    "2026-12-02 23:15  finished the requested range (M0 to M7b)"
   ]
 }

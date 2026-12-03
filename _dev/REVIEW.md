@@ -571,3 +571,56 @@ VERDICT: APPROVED
 ## Test ideas for later — M9b (from the test review, not blocking; for the test owner)
 - The "same sprite object" rule means an implementation that redraws the icon every tick would fail. That's stricter than SPEC's wording, but this review asked for it, and moving one object is the normal way. If it ever counts against a reasonable implementation, consider relaxing it to "an alt-mode `item/iron-plate` sprite has moved".
 - Changing the map setting during a flight is still only checked on the desktop.
+
+## Codex — 2026-12-03 — after M9b (first pass)
+
+The latest ftest entry reports `RESULT: M9b PASSED` with 304 passes, including all 11 M9b
+checks. The runner test matches the repository copy. I checked the relevant Factorio 2.1.25
+APIs and the Flight Library implementation. The setting event is registered once, and the library
+retargets a hidden chart dot when it becomes visible. Flight render handles live in `storage`,
+with no new `on_load` work. U52 is fine because the sweep owns pad registry repair. U53 matches
+v1's positioning and render layer, with the visual still awaiting a desktop check.
+
+- R135 — `scripts/pads.lua`, `pads.on_configuration_changed`. The sweep decides whether an
+  entity has a record through `pads.get_data`, which trusts the secondary `storage.by_unit`
+  index. If an update leaves a live pad record but loses its index entry, the sweep registers
+  the same entity a second time with default settings. The original record keeps its drones,
+  queue and helpers. Periodic passes can count the pad twice, and later destruction cleans up
+  only the record referenced by the replacement index entry. An index entry pointing to the
+  wrong live record also survives the current prune. Rebuild the unit index from the surviving
+  pad records before scanning the surfaces. Preserve their IDs and state, then register
+  defaults for entities absent from the rebuilt index.
+- R136 — `scripts/pads.lua`, `pads.on_configuration_changed` and `pads.ensure_companions`.
+  A pad that survives an update without its record can still have both hidden entities in the
+  world. Registering it creates two more. The original signal combinator can stay wired and
+  keep publishing its old values alongside the new one, and the original power interface
+  keeps drawing power. Reconcile surviving helpers at the pad's exact position on its surface
+  and force before creating replacements. Reuse the appropriate helpers, restore the script
+  wires and clear the signal cache so the adopted combinator receives the new record's values.
+- R137 (nit, optional) — `control.lua`, the configuration-change callback, and
+  `scripts/flights.lua`, `register_flight` / `add_cargo_icon`. A v2 save made before M9b
+  with cargo already airborne keeps those flights iconless until they land because creation
+  runs only at launch. If in-progress v2 updates are covered, initialize missing cargo
+  render objects for live loaded flights during configuration change and respect their
+  existing cull state.
+- R138 (test, for Claude) — `M9b.lua`, the cargo-background and landing steps. Any second
+  alt-mode render object satisfies the background assertion, even a stationary unrelated
+  sprite. Capture the new dark-background sprite by path and ID, verify its alt-mode flag
+  and that it stays with the item sprite at both airborne samples, then check that both
+  captured handles are invalid after landing. Use the desktop check for appearance and
+  layering.
+- R139 (test, for Claude) — `M9b.lua`, the configuration-change desktop coverage. Add a
+  concrete update fixture with a live record missing its unit lookup, an untracked pad
+  with surviving helpers, a pad missing a helper, and a stale record with a queued job
+  reserved at a live pad. After a configuration change and bookkeeping pass, check that
+  the first pad kept its ID and state, the untracked pad got defaults, each live pad has
+  exactly one helper of each type, circuit output is correct, and the stale record and
+  reservation are gone. Run a second configuration change to check that counts stay stable.
+- R140 (test, for Claude) — `M9b.lua`, the map-setting desktop check in the file header.
+  The headless assertions all pass if `flights.on_setting_changed` is removed. Follow the
+  existing desktop toggle check with two drones already airborne, including one outside
+  the sprite cull range. Verify the same dots appear at the drones' current positions as
+  soon as the setting is enabled and disappear when disabled. Factorio 2.1.25's
+  `LuaSettings.global` ownership rule prevents the separate harness mod from setting it.
+
+VERDICT: CHANGES
