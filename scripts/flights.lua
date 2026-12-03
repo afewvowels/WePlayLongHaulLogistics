@@ -34,6 +34,14 @@ local MAX_SOUNDS = 6       -- flying sounds per loop, so a swarm doesn't get dea
 local TRAFFIC_TURN = "R"
 local DRONE_ANIM = "wp-long-haul-drone-" -- + "loaded"/"unloaded" (+ "-hull"/"-shadow" bank frames)
 
+-- M9b (issue #19): the alt-mode cargo icon riding above a loaded drone (v1's trio:
+-- the game's own dark entity-info plate, the cargo's item icon, and a quality badge
+-- for non-normal cargo). All only_in_alt_mode; they follow the drone every tick and
+-- die with the flight (land, spill), never with the pad.
+local ICON_BACKGROUND = "utility/entity_info_dark_background"
+local ICON_LAYER = "air-entity-info-icon"
+local ICON_KEYS = { "r_icon_bg", "r_icon", "r_icon_quality" }
+
 -- Helpers -------------------------------------------------------------------------------
 
 -- R51: one shared inbound-key rule, now in constants.lua (used by pads.lua and
@@ -59,8 +67,8 @@ local function free_room(data)
 end
 
 -- Settings are read fresh in every pass (nothing cached in upvalues: save/load safe
--- and setting changes take effect for new flights at once; live map-dot updates for
--- flights already in the air are M9's on_runtime_mod_setting_changed work).
+-- and setting changes take effect for new flights at once; drones already in the air
+-- get their map dots shown/hidden live through flights.on_setting_changed (M9b).
 local function read_cfg()
   local g = settings.global
   return {
@@ -103,6 +111,44 @@ local function flight_options(surface, position, direction, cargo, kind)
   }
 end
 
+-- M9b (issue #19): the cargo icon trio, created when a loaded flight takes off (v1's
+-- add_cargo_icon). The plate is the game's own dark entity-info background; a missing
+-- sprite (some other mod's data quirk) simply means the icon rides without it.
+local function add_cargo_icon(f)
+  local cargo = f.cargo
+  if not cargo then return end
+  local target = Flight.air(f)
+  if helpers.is_valid_sprite_path(ICON_BACKGROUND) then
+    f.r_icon_bg = rendering.draw_sprite({
+      sprite = ICON_BACKGROUND, target = target, surface = f.surface,
+      x_scale = 0.5, y_scale = 0.5, only_in_alt_mode = true, render_layer = ICON_LAYER,
+    })
+  end
+  f.r_icon = rendering.draw_sprite({
+    sprite = "item/" .. cargo.name, target = target, surface = f.surface,
+    x_scale = 0.45, y_scale = 0.45, only_in_alt_mode = true, render_layer = ICON_LAYER,
+  })
+  if cargo.quality and cargo.quality ~= "normal" and helpers.is_valid_sprite_path("quality/" .. cargo.quality) then
+    f.r_icon_quality = rendering.draw_sprite({
+      sprite = "quality/" .. cargo.quality, target = target, surface = f.surface,
+      x_scale = 0.2, y_scale = 0.2, only_in_alt_mode = true, render_layer = ICON_LAYER,
+    })
+  end
+end
+
+-- Follow the drone every tick (one property write per object; the plate and the icon
+-- sit on the drone's air position, the quality badge on its lower-left corner, v1).
+local function move_cargo_icon(f)
+  if not f.r_icon then return end
+  local air = Flight.air(f)
+  for _, key in pairs(ICON_KEYS) do
+    local r = f[key]
+    if r and r.valid then
+      if key == "r_icon_quality" then r.target = { x = air.x - 0.22, y = air.y + 0.22 } else r.target = air end
+    end
+  end
+end
+
 -- Track a new flight heading for `dest`. Counts it as inbound there. (Cargo is already
 -- counted: send/dispatcher counted it when the job was queued, launch_next takes the
 -- drone-count back before calling this.)
@@ -115,6 +161,7 @@ local function register_flight(f, dest, cargo, kind)
   local to = dest.entity.position
   f.to = { x = to.x, y = to.y }
   dest.inbound_drones = dest.inbound_drones + 1
+  add_cargo_icon(f)
   storage.flights[f.id] = f
   return f
 end
@@ -141,6 +188,12 @@ local function destroy_flight(f)
     f.held = nil
   end
   Flight.destroy(f)
+  -- M9b: the cargo icon goes with the flight (SPEC row 3: the icons go when it lands)
+  for _, key in pairs(ICON_KEYS) do
+    local r = f[key]
+    if r and r.valid then r.destroy() end
+    f[key] = nil
+  end
 end
 
 -- Drones far from every player are hidden and not redrawn: the library skips
@@ -171,6 +224,13 @@ local function set_drawn(f, drawn)
     end
     f.hidden = true
   end
+  -- M9b: the cargo icon rides the same cull switch (it stays on the flight table,
+  -- the library never touches these keys), and snaps to the drone on the way back.
+  for _, key in pairs(ICON_KEYS) do
+    local r = f[key]
+    if r and r.valid then r.visible = drawn end
+  end
+  if drawn then move_cargo_icon(f) end
 end
 
 -- Launch queue -----------------------------------------------------------------------------
@@ -380,9 +440,14 @@ local function update_flights(tick)
       local event = Flight.step(f)
       if event == "landed" then
         landed[#landed + 1] = f
-      elseif check_dest then
-        local dest = storage.pads[f.dest_id]
-        if not (dest and dest.entity.valid) then rerouted[#rerouted + 1] = f end
+      else
+        -- M9b: the cargo icon follows the drone (skip while culled — the library's own
+        -- render objects aren't updated either; set_drawn moves it back when un-hidden).
+        if not f.hidden then move_cargo_icon(f) end
+        if check_dest then
+          local dest = storage.pads[f.dest_id]
+          if not (dest and dest.entity.valid) then rerouted[#rerouted + 1] = f end
+        end
       end
     end
   end
@@ -411,6 +476,20 @@ function flights.on_tick(event)
     if tick % SOUND_INTERVAL == 0 then
       Flight.play_sounds(storage.flights, C.SOUND_FLYING, SOUND_RANGE, MAX_SOUNDS)
     end
+  end
+end
+
+-- M9b (issue #19): toggling wp-long-haul-show-map-drones applies at once to every
+-- drone already in the air (SPEC bullet 1; v1 did the same in its setting handler).
+-- Flight.set_map_visible shows/hides the dot and, on the way back on, re-targets it to
+-- the drone — the library skips moving a hidden dot, so it would otherwise be stale.
+-- The other map settings are read fresh by read_cfg in every pass; new flights pick up
+-- the dot setting at launch through flight_options.
+function flights.on_setting_changed(event)
+  if event.setting ~= C.SETTING_SHOW_MAP_DRONES then return end
+  local show = settings.global[C.SETTING_SHOW_MAP_DRONES].value
+  for _, f in pairs(storage.flights) do
+    if f.mode then Flight.set_map_visible(f, show) end
   end
 end
 

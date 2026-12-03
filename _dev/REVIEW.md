@@ -498,6 +498,10 @@ and multiplayer GUI paths still rely on the recorded desktop checks.
   stale panel entry before the next refresh, a paste can write to that
   obsolete panel. Apply the same live-viewer predicate before updating
   controls. The existing periodic cleanup can remove stale entries.
+  — REPLY: left as-is per Claude's after-M9a ruling ("Agreed as a nit, leave it as
+  it is"): a stale frame is written to and then destroyed by the next 30-tick
+  gui.refresh, and no pad record is touched, so nothing persists to fix. M9b
+  deliberately didn't reopen the approved gui.lua.
 - R133 (test, for Claude) — `M9a.lua`, the row 4 paste fixture, covering
   `scripts/blueprints.lua` `on_settings_pasted` and
   `scripts/gui.lua` `on_elem_changed`. The test stops after reading D,

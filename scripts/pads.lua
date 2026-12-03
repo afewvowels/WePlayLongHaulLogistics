@@ -285,6 +285,36 @@ function pads.on_object_destroyed(event)
   storage.launching[id] = nil
 end
 
+-- M9b (issue #19): the save/update pass for control.lua's on_configuration_changed
+-- (SPEC bullet 3; checked by review and on the desktop, D4). Three things, like v1's
+-- handler: forget pad records whose entity is gone (same cleanup as on_object_destroyed,
+-- including R22's reservation release, so a stale by_unit/launching entry or a stranded
+-- helper can't survive a mod change), register pad entities that have no record (editor
+-- placements, saves that lost the data) with the register_pad defaults, and re-create the
+-- hidden helpers of every live pad. ensure_companions is idempotent and forgets the M8
+-- signal fingerprint when it makes a fresh combinator (R100), so statistics republish.
+function pads.on_configuration_changed()
+  for id, data in pairs(storage.pads) do
+    if not (data.entity and data.entity.valid) then
+      for _, job in pairs(data.queue or {}) do release_reservation(job) end
+      pads.destroy_companions(data)
+      storage.pads[id] = nil
+      storage.launching[id] = nil
+    end
+  end
+  for unit, id in pairs(storage.by_unit) do
+    if not storage.pads[id] then storage.by_unit[unit] = nil end
+  end
+  for _, surface in pairs(game.surfaces) do
+    for _, entity in pairs(surface.find_entities_filtered({ name = C.PAD_NAMES })) do
+      if not pads.get_data(entity) then pads.register_pad(entity) end
+    end
+  end
+  for _, data in pairs(storage.pads) do
+    if data.entity and data.entity.valid then pads.ensure_companions(data) end
+  end
+end
+
 -- Rotating a placed pad ------------------------------------------------------------------
 -- (The build preview rotates on its own, because the placer is rotatable.)
 
